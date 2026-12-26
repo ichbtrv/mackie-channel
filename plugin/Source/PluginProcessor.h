@@ -4,7 +4,6 @@
 #include "MackieChannelCore.h"
 #include "ColourCircuitsCore.h"
 #include <memory>
-#include <vector>
 
 // Two plugins are built from this source: Colourbox VLZ and Colourbox VLZ Pro. They differ
 // in identity (plugin/CMakeLists.txt) and in which mixer the Mackie circuit is.
@@ -16,20 +15,25 @@
 // core's preset (High is 4x oversampling like tools/render.js); for the colour
 // circuits High runs them at 4x and the other settings at 2x.
 //
-// The Mackie at High watches its own CPU use. While a passage costs more than about
-// 80% of real time (very bright, hard-driven input), it crossfades to Normal (3x), which
-// continues from the same circuit state, and goes back once High would fit again.
+// A stereo bus runs one circuit per channel under the same controls, and only one circuit
+// while left and right are identical (ChannelPair.h).
+//
+// The Mackie at High watches its own CPU use, both channels together. While a passage costs more than about
+// 80% of real time (very bright, hard-driven input), both channels crossfade to Normal (3x), which
+// continues from the same circuit state, and go back once High would fit again.
 // Offline bounces always run High.
 
-// The circuit the audio thread runs, whichever kind it is.
+// The circuit the audio thread runs, whichever kind it is, on every channel of the bus.
 struct ColourboxVoice
 {
     virtual ~ColourboxVoice() = default;
     virtual void setDrive (double drive) = 0;
-    virtual void process (const float* in, float* out, int n) = 0;
+    // one pointer per channel; out must not overlap in
+    virtual void process (const float* const* in, float* const* out, int n) = 0;
     virtual double latencySamples() const = 0;
-    // live playback (not an offline bounce): the Mackie at High may step down to Normal while it is overloaded
-    virtual void setLive (bool) {}
+    // live playback (not an offline bounce): the Mackie at High may step down to Normal while it is
+    // overloaded, and two circuits that have come together again may go back to one
+    virtual void setLive (bool live) = 0;
 };
 
 class ColourboxProcessor : public juce::AudioProcessor, private juce::Timer
@@ -76,7 +80,7 @@ public:
 
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout (ColourboxProcessor* self);
-    static ColourboxVoice* makeVoice (double rate, int circuit, int quality, double drive, int maxBlock);
+    static ColourboxVoice* makeVoice (double rate, int circuit, int quality, double drive, int channels, int maxBlock);
 
     void timerCallback() override;
     int qualityIndex() const { return juce::jlimit (0, 3, (int) qualityParam->load()); }
@@ -86,8 +90,9 @@ private:
     std::atomic<float>* circuitParam = nullptr;
     std::unique_ptr<ColourboxVoice> channel;
     double drive = 0;
-    std::vector<float> mono, wet, wetOld;
+    juce::AudioBuffer<float> wet, wetOld;
     double rate = 0;
+    int numChannels = 0; // the circuits a voice is built with: one per bus channel
 
     // A Circuit or Quality change builds a new voice on the message thread (timer),
     // hands it to the audio thread, which crossfades from the old one and hands that back.

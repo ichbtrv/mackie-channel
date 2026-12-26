@@ -564,6 +564,13 @@ void Circuit::importState (const double* vr_, const double* ir, const double* v_
     factored = false;
 }
 
+void Circuit::copyStateFrom (const Circuit& o_)
+{
+    live (*this) = live (o_);
+    for (size_t n = 0; n < RVs.size(); n++) RVs[n].el->g0 = o_.RVs[n].el->g0;
+    if (fine && ! fineDirty) fine->copyStateFrom (*o_.fine);
+}
+
 // Re-read the variable resistors' values.
 void Circuit::updateRV()
 {
@@ -817,6 +824,8 @@ Oversampler::Oversampler (int factor_, int tpp_) : factor (factor_), tpp (tpp_),
     upBuf.assign (tpp * 2, 0); downBuf.assign (taps * 2, 0); outBuf.assign (factor, 0);
 }
 
+void Oversampler::copyStateFrom (const Oversampler& o) { live (*this) = live (o); }
+
 const double* Oversampler::up (double x)
 {
     const int L = factor, P = tpp;
@@ -987,6 +996,14 @@ void MackieChannel::takeStateFrom (const MackieChannel& o)
     A->setT (T); // restamp the trim at the Drive the other channel is at
     A->takeState (*o.A); B->takeState (*o.B); C->takeState (*o.C);
     ovs.takeInputHistory (o.ovs);
+}
+
+void MackieChannel::copyStateFrom (const MackieChannel& o)
+{
+    live (*this) = live (o); *P = *o.P;
+    ovs.copyStateFrom (o.ovs);
+    if (lite) return;
+    A->copyStateFrom (*o.A); B->copyStateFrom (*o.B); C->copyStateFrom (*o.C);
 }
 
 // 'lite': the channel as a formula (see _processLite in the JS core)
