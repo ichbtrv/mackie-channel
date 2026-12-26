@@ -1,6 +1,7 @@
 /*
  * MackieChannelCore.h
  *
+ * One input channel of a Mackie 1604-VLZ Pro (sources: see the JS header).
  * C++ twin of ../../mackie-channel-core.js, ported line for line: same
  * netlists, same node numbering, same order of every floating-point
  * operation, so the plugin nulls against the JS renders. No JUCE in here,

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Null test: the installed VST3 against the JS model, on the four bass samples.
+# Null test: the VST3 in plugin/build against the JS model, on the four bass samples.
 #   plugin/tools/nulltest.sh            (after building vst3null and Colourbox_VST3)
 # For each sample, Quality preset and Drive setting it renders the JS core (raw
 # float32) and the VST3 through a host, and prints the residual a - b.
@@ -7,6 +7,11 @@ set -e
 here=$(cd "$(dirname "$0")" && pwd)
 repo="$here/../.."
 host="$here/../build/vst3null_artefacts/Release/vst3null"
+export VST3="$here/../build/Colourbox_artefacts/Release/VST3/Colourbox.vst3"
+for built in "$host" "$VST3"; do
+  [ -e "$built" ] || { echo "missing $built: build Colourbox_VST3 and vst3null first (plugin/README.md)" >&2; exit 1; }
+done
+node "$repo/tools/taps.js"
 tmp=${TMPDIR:-/tmp}/vlz-null; mkdir -p "$tmp"
 for wav in "$repo"/samples/*.wav; do
   name=$(basename "$wav" .wav)

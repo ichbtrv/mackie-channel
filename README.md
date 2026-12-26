@@ -4,7 +4,7 @@ One input channel of a Mackie 1604-VLZ Pro mixer, simulated part by part and use
 
 Clipping, asymmetry and recovery come from solving the circuit for every sample, not from a waveshaper.
 
-> The pages and code still call the mixer CR1604-VLZ. That's a different, earlier desk: the parts here are from the 1604-VLZ Pro. [How we know, and what is still unchecked](docs/internals/04_circuits.md#which-mixer-this-is).
+> This isn't the CR1604-VLZ, an earlier desk with a different preamp. One part of the preamp, the gain leg around the TRIM pot, hasn't been checked against a 1604-VLZ Pro schematic. [How we know which mixer it is, and what is still unchecked](docs/internals/04_circuits.md#which-mixer-this-is).
 
 ## Try it
 

@@ -1,18 +1,31 @@
 # Colourbox (VST3)
 
-The circuit models in `../mackie-channel-core.js` and `../colour-circuits-core.js` as a VST3 effect. This page is for building and changing the plugin. To use it, read the [user guide](../docs/user/README.md).
+The circuit models in `../mackie-channel-core.js` and `../colour-circuits-core.js` as a VST3 effect. The Mackie is a [1604-VLZ Pro](../docs/internals/04_circuits.md#which-mixer-this-is). This page is for building and changing the plugin. To use it, read the [user guide](../docs/user/README.md).
 
 ## Build
-
-> [!WARNING]
-> The build **installs** the plugin to `~/Library/Audio/Plug-Ins/VST3/Johnny Hawk/`, replacing any `Colourbox.vst3` there. It also has the same plugin code as the older **VLZ Channel Drive**, so a DAW may load only one of the two. To build without installing, turn off `COPY_PLUGIN_AFTER_BUILD` in `CMakeLists.txt`.
 
 ```sh
 cmake -S plugin -B plugin/build -DCMAKE_BUILD_TYPE=Release
 cmake --build plugin/build --target Colourbox_VST3 -j8
 ```
 
+The plugin lands in `plugin/build/Colourbox_artefacts/Release/VST3/Colourbox.vst3`. Nothing is installed.
+
 You need the tools in [Local development](../docs/operations/00_development.md#prerequisites). JUCE is read from `~/Developer/Plugins/JUCE`; pass `-DJUCE_DIR=...` to use another copy.
+
+### Install
+
+> [!WARNING]
+> This replaces any `Colourbox.vst3` in `~/Library/Audio/Plug-Ins/VST3/Johnny Hawk/`. Colourbox also has the same plugin code as the older **VLZ Channel Drive**, so a DAW may load only one of the two.
+
+```sh
+cmake -S plugin -B plugin/build -DCOLOURBOX_INSTALL=ON
+cmake --build plugin/build --target Colourbox_VST3 -j8
+```
+
+CMake remembers the option, so every later build in that folder installs too. Configure with `-DCOLOURBOX_INSTALL=OFF` to stop.
+
+### Editor snapshot
 
 To see the editor without a DAW, build the `snapshot` target. It writes a PNG at the Drive setting you give:
 
@@ -22,10 +35,10 @@ plugin/build/snapshot_artefacts/Release/snapshot knob.png 0.35
 
 ## Null test
 
-This compares the **installed** VST3 with the JS cores, so build and install first.
+This compares the VST3 in `plugin/build` with the JS cores. It never loads an installed plugin.
 
 ```sh
-cmake --build plugin/build --target vst3null -j8
+cmake --build plugin/build --target Colourbox_VST3 vst3null -j8
 plugin/tools/nulltest.sh
 ```
 
@@ -35,9 +48,7 @@ It renders each bass sample through both, for every circuit, at several Quality 
 | --- | --- |
 | Linux x86-64 | The Mackie matched exactly in every case. So did the colour circuits at 4x with Drive still |
 | Linux x86-64, Tube Screamer with Drive moving | 85 samples differ, by −144.5 dBFS at most. Cause not found |
-| Apple M3, Node 26.15.1, C++ core on its own | High and Lite match exactly. Normal and Eco differ in almost every render, by −109.6 dBFS at worst. Tracked in [#5](https://github.com/ichbtrv/mackie-channel/issues/5) |
-
-The installed plugin hasn't been through the null test on an M3.
+| Apple M3, Node 26.15.1 | Everything the script runs matches exactly |
 
 To find where a port goes wrong, use `tools/corerender.cpp`. It runs the C++ core without JUCE. Compare it with `tools/jsrender.js`, and set `CIRCUIT=ts808`, `fuzz` or `tweed` on both for a colour circuit.
 
@@ -55,6 +66,6 @@ To find where a port goes wrong, use `tools/corerender.cpp`. It runs the C++ cor
 ## Constraints & traps
 
 - **Don't change the codes or parameter ids,** or saved sets lose their settings. They are plugin code `Vlzd`, manufacturer `Jhny`, bundle id `com.johnny.vlzchanneldrive`, and the parameters `drive`, `quality` and `circuit`.
-- **Rounding has to match V8.** `Source/JsMath.cpp` computes `exp`, `log`, `log1p` and `pow` as Node and Chrome do, because the Mac's own versions can differ in the last bit. The cores are built with `-ffp-contract=off`. `JsMath.cpp` turns contraction back on, as V8's build does.
+- **Rounding has to match V8.** `Source/JsMath.cpp` computes `exp`, `log`, `log1p` and `pow` as Node 26.15.1 does, because the Mac's own versions can differ in the last bit. The cores are built with `-ffp-contract=off`. `JsMath.cpp` turns contraction back on, as V8's build does. Newer engines can round differently: Chrome 159 already does, and one Mackie render at High differed from Node's by −150.5 dBFS at most. A Node update could break the null test the same way.
 - **`web/graphics.html` is generated.** Edit the files in `web/src/`, then run `python3 plugin/web/src/make-graphics.py`.
 - **The picture can fail silently.** Set `COLOURBOX_READY_FILE` to a path, and the editor writes that file once the picture is drawn.

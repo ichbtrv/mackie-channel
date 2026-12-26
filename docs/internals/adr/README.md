@@ -58,4 +58,6 @@ What gets easier, what gets harder, and what this rules out.
 
 ## Records
 
-None yet. List each one as a link with its status.
+List each one as a link with its status.
+
+- [0001. Web toolchain](./0001-web-toolchain.md): `accepted`

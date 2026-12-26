@@ -15,7 +15,7 @@ You need a Mac with Apple silicon and a DAW that loads VST3 plugins. There is no
 > [!WARNING]
 > Do you already have **VLZ Channel Drive**? Your DAW sees it and Colourbox as the same plugin, so it may load only one of them. Move the old one out of your plug-ins folder and keep a copy. **VLZ Channel Drive Stereo** is a separate plugin and isn't affected.
 
-1. Follow the [build steps](../../plugin/README.md#build). The build installs the plugin for you.
+1. Follow the [build steps](../../plugin/README.md#build), including the step that installs the plugin.
 2. Rescan plugins in your DAW, then add **Colourbox** to a track.
 
 ## Use it
