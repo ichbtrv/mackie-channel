@@ -6,8 +6,9 @@
 # To run part of it, or several parts side by side:
 #   MIXERS="vlz vlzpro"  SAMPLES="19-bass-6a ..."  PARTS="mono stereo rejoin"
 #   mono: the same input on both sides. stereo: different sides, a mono bus, and Circuit and Quality changes.
-#   rejoin: live, on the first sample only. The sides become the same again and one circuit takes over, so the right
-#   side should be close to a mono bus (-132 dBFS or less), not exact. -inf there means it never went back to one circuit.
+#   rejoin: live. The sides become the same again and one circuit takes over. It stops with an error if that
+#   never happens or adds a step over -132 dBFS. The right side then isn't exact against a mono bus, and
+#   that residual has no fixed limit (plugin/README.md).
 # BUILD and CONFIG pick another build folder and configuration (default plugin/build and Release).
 set -e
 here=$(cd "$(dirname "$0")" && pwd)
@@ -104,7 +105,6 @@ stereo_part() {
 }
 
 rejoin_part() {
-  [ "$name" = "${samples%%[[:space:]]*}" ] || return 0
   sr=$(node "$here/stereoinput.js" "$wav" rejoin "$tmp/l.f32" "$tmp/r.f32")
   export LIVE=1 QUALITY=eco
   for c in mackie ts808 fuzz tweed; do
@@ -112,6 +112,8 @@ rejoin_part() {
     for side in l r; do CIRCUIT=$c CHANNELS=1 run_host "$tmp/$side.f32" "$tmp/mono.$side.f32" $sr 0.5 512; done
     printf '%-6s %-16s %-6s rejoin left             ' $MIXER "$name" $c; residual "$tmp/mono.l.f32" "$tmp/vst.l.f32"
     printf '%-6s %-16s %-6s rejoin right (not -inf) ' $MIXER "$name" $c; residual "$tmp/mono.r.f32" "$tmp/vst.r.f32"
+    printf '%-6s %-16s %-6s rejoin switch           ' $MIXER "$name" $c
+    node "$here/rejoinstep.js" "$tmp/l.f32" "$tmp/r.f32" "$tmp/vst.l.f32" "$tmp/vst.r.f32" $sr
   done
   unset LIVE QUALITY
 }

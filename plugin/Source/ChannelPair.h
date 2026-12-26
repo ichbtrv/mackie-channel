@@ -15,14 +15,15 @@ namespace mackie
 
 // While left and right are identical only the left circuit runs and its output is copied.
 // When they start to differ, the right circuit becomes a copy of the left one and runs too, so
-// each output is, bit for bit, what a circuit of its own would give.
+// each output is, bit for bit, what a circuit of its own would give, until a live rejoin.
 // Nothing here allocates after construction.
 template <typename Core>
 class ChannelPair
 {
 public:
     // Live, the right circuit stops again once the inputs are identical and the outputs have been
-    // within this of each other (-132 dBFS) for a second.
+    // within this of each other (-132 dBFS) for a second. So the switch adds a step of at most this.
+    // It doesn't bound how far the right output is from a circuit of its own later on.
     static constexpr float rejoinWithin = 1.0f / (1 << 22);
 
     // channels: 1 or 2

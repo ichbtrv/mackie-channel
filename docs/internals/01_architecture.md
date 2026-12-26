@@ -60,7 +60,7 @@ In the browser this runs in an AudioWorklet, with a ScriptProcessor on the main 
 - **Every Quality setting has the same latency.** Switching never moves a track in a DAW.
 - **High steps down to Normal only when live.** An offline bounce always runs High.
 - **Stereo is two mono channels, with no mono switch.** Drive, Quality and Circuit are shared, and High steps down for both sides together, so the two sides never run different circuits.
-- **Two circuits become one again only when live.** Their states never come to match bit for bit, so going back changes the right side by up to −132 dBFS. A bounce stays exact and pays for both. How it works is in the [plugin README](../../plugin/README.md#how-it-works).
+- **Two circuits become one again only when live.** Waiting for their states to match bit for bit could take forever, so they go back once the outputs are within −132 dBFS. That limits the step at that moment, not how far the right side is from a circuit of its own later, which depends on where the solver stops. A bounce stays exact and pays for both. How it works is in the [plugin README](../../plugin/README.md#how-it-works).
 
 Before you tune the solver, read what was [tried and dropped](./05_quality.md#tried-and-dropped).
 
