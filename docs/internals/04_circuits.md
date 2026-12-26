@@ -1,0 +1,97 @@
+---
+description: What each circuit models, which values are assumed, what is left out, and how far it has been checked.
+related:
+  - docs/internals/01_architecture.md
+  - docs/internals/05_quality.md
+---
+
+# Circuits
+
+Each circuit is a netlist of real parts, solved for every oversampled sample. This page covers what the netlists contain and how far to trust them. The part values are in the cores.
+
+## Which mixer this is
+
+The Mackie circuit is a **1604-VLZ Pro**, although the code and pages call it CR1604-VLZ.
+
+- **Evidence for the Pro:** the parts we checked match the parts lists in the Pro service manual, for boards 055-219-00 rev B and 055-220-00 rev A.
+- **Evidence against the CR1604-VLZ:** its schematic shows a different preamp, with one NJM4560 op-amp and a 5K trim. The lo cut, EQ and fader are the same on both mixers.
+- **Not checked:** the wiring of the Pro preamp. The Pro service manual we have contains parts lists but no schematic.
+- **Doesn't match:** at full Drive the calculated line gain is 49 dB, and the Pro owner's manual gives 45 dB. The minimum, about −15 dB, agrees.
+
+The name is tracked in [#2](https://github.com/ichbtrv/mackie-channel/issues/2), and the preamp and its gain in [#4](https://github.com/ichbtrv/mackie-channel/issues/4).
+
+## How a circuit is solved
+
+- **Solver:** nodal analysis reduced to the nonlinear ports (the K-method, or DK form). Newton iteration uses SPICE junction limiting, and splits the step into smaller ones when it doesn't converge.
+- **Capacitors:** the trapezoidal rule, or backward Euler for parts far above the audio band.
+- **Transistors:** the Ebers-Moll transport model with Early effect. **Diodes:** Shockley.
+- **Op-amps:** a macromodel with gain-bandwidth, open-loop gain, output swing and output resistance.
+- **Starting point:** the supplies ramp up from zero, like switching the desk on.
+
+## Mackie channel
+
+| Stage | Parts |
+| --- | --- |
+| Line input J68 | C142/C126 47 µF, R220/R212 5K62, R197/R168 1K50, phantom feed R523/R524 6K81 through C349/C350 |
+| Preamp | Q24/Q8 2SA1084 input pair with collector loads R371/R372; current sources Q64/Q80 and reference Q63, MMBT4403; bias string R483, D80, R484; servo amps U17A/U25A NJM2068 with R268/R323 5K11; gain leg C1 1000 µF, TRIM and R1 3.32 Ω |
+| Output amp | U33A NJM2068, R492/R425 10K, R370/R482 5K11 |
+| Coupling | C94/R167, C121/R137 |
+| Lo cut | C104 to C106, R103 to R105, U104A, C107/R106 |
+| EQ | Mid: U101A/B, R120, R121, C114, C115, R122, R123, R133 to R136. Hi and low: U105A, R117 to R119, R124 to R127, C108 to C111 |
+| Fader | C120, R107, C113/R131, U103A with R101/R102 |
+
+The pages and the plugin use the line input with the EQ centred, the lo cut off and the fader at U. The mic input and the other controls are only in the core.
+
+### Assumed values
+
+| Item | Value | Why |
+| --- | --- | --- |
+| 0 dBFS | +18 dBu at the jack (EBU R68) | The model works in volts, so a digital level needs a voltage |
+| TRIM taper | Gain changes evenly in dB as the pot turns | The manual lists "10KZY" and gives no curve |
+| FREQ pot taper | Reverse log, 10% at the middle | The standard C taper |
+| 2SA1084 Is, Br, Vaf | 1e-13 A, 4, 100 V | No published SPICE model. Changing Is tenfold either way, Vaf to 50 V or Br to 1 moved gain and harmonics by less than 0.1 dB at 100 Hz |
+| Op-amp output resistance | 50 Ω | Typical for these parts; not in their datasheets |
+| Phantom power | Off, with its bus at ground | Normal for a line input |
+
+### Left out
+
+- **Small capacitors that act above about 90 kHz:** C110, C79, C367, C315, C316, C158, C182, C214, C237, C123, C112 and C103. On the pod board, C110 is a different part from the EQ's C110.
+- **L1, 4.7 µH:** worth −0.13 dB at 20 kHz at full gain.
+- **Op-amp slew rate:** the slowest op-amp crosses its whole swing in under one sample at 96 kHz.
+- **Meter taps, and everything after U103A.**
+
+### What the checks show
+
+| Check | Result | Command |
+| --- | --- | --- |
+| Bias | Both servo outputs settle at 0.63 V, and the output at 0 V | `node tools/dc.js` |
+| Clean gain at 1 kHz | Below theory by up to 0.33 dB on line and 0.38 dB on mic | `node tools/test.js`, except at Drive 1, where its signal clips |
+| EQ | High ±15 dB at 12 kHz, low ±15 dB at 80 Hz, mid ±15 dB | `node tools/eq.js` |
+| Lo cut | −4.5 dB at 80 Hz, −31 dB at 30 Hz | `node tools/eq.js` |
+
+**Nothing has been compared with a real desk.** To do that:
+
+1. Play a 1 kHz sine at a known level into the line input, with the trim at several marked positions.
+2. Record the direct out.
+3. Compare the gain and the second and third harmonics with what `tools/test.js` prints for the same level.
+
+If the gain is wrong between the ends of the trim, suspect the taper first: `trimResistance` in the core.
+
+## Colour circuits
+
+| Circuit | What is modelled | Drive is |
+| --- | --- | --- |
+| Tube Screamer, TS808 | 2SC1815 input buffer, JRC4558 clipper with 1N914 diodes in the feedback, tone stage at noon, output buffer | The 500K DRIVE pot |
+| Fuzz Face | Two AC128 germanium transistors, 9 V positive ground, fed by a passive pickup through a 250K volume pot | The FUZZ pot and the guitar's volume together |
+| Tweed Champ, Fender 5F1 preamp | Two 12AX7 stages on 250 V, into the 6V6 grid | The 1M VOLUME pot between the stages |
+
+- 0 dBFS is 1 V peak at the circuit's input.
+- The values come from published schematics and analyses, named at the top of [the core](../../colour-circuits-core.js). Assumed device values are marked `ASSUMED` there.
+- The Champ's power stage and output transformer are not modelled.
+
+## Drive and auto level
+
+- **Auto level** lowers the output as Drive goes up, so you hear the tone change and not just the volume. Each circuit has a measured table: the K-weighted loudness (BS.1770) of the four bass samples at 21 Drive settings.
+- **It only holds for what it was measured on:** the line input, at the calibration above. `autoLevel: false` turns it off.
+- **The Mackie at Drive 0** is at unity at 1 kHz, and 0.4 dB down at 20 Hz from the coupling capacitors and EQ.
+- **Drive slew** smooths a Drive change over 30 ms. In `node tools/slew.js`, a jump clicks 3 to 5 dB below the signal's peak without it, and at least 76 dB below with it.

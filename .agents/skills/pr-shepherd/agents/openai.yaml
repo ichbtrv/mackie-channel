@@ -1,0 +1,3 @@
+# Codex starts this skill only when the developer names it, because it pushes and merges.
+policy:
+  allow_implicit_invocation: false

@@ -1,0 +1,57 @@
+---
+description: What each Quality setting runs, what it costs, how far it is from High, and which speedups were tried and dropped.
+related:
+  - docs/internals/04_circuits.md
+---
+
+# Quality settings
+
+Quality trades CPU for less aliasing. Solving the circuit takes most of the CPU, and oversampling multiplies that cost, but oversampling is also what keeps the clipping from aliasing.
+
+## Mackie channel
+
+| Setting | What runs | CPU: bass | CPU: bright saw | Difference from High, on bass |
+| --- | --- | --- | --- | --- |
+| High | The circuit at 4x | 40% | 63% | The reference |
+| Normal | The circuit at 3x | 30% | 51% | Octave bands within 0.04 dB |
+| Eco | The circuit at 2x | 20% | 38% | Octave bands within 0.08 dB |
+| Lite | A formula at 4x | under 1% | under 1% | Within 0.7 dB up to Drive 0.6, and 5.2 dB at full Drive |
+
+- **CPU** is one core of an Apple M3, for one mono circuit in the C++ core at Drive 0.6. The saw is at 3.5 kHz.
+- **The difference** comes from `node tools/quality.js`, on the four bass samples at Drive 0 to 1. Pass it a config file to measure Lite; the format is at the top of the script.
+- **Bright, hard-driven sound costs most,** because the solver needs more steps while the op-amps hit their rails. You can't cap that without changing High's sound.
+- **Lite** is the line pad, the preamp gain with C1 as a real capacitor, a hard clip at the output amp's rail, and auto level.
+
+Aliasing on the saw, from November 2026. No script in the repo repeats it:
+
+| Setting | Drive 0.6 | Drive 1 |
+| --- | --- | --- |
+| High | −45 dB | −28 dB |
+| Normal | −49 dB | −25 dB |
+| Eco | −31 dB | −21 dB |
+
+So Eco suits bass and darker sounds.
+
+## Colour circuits
+
+The plugin runs these at 4x in High, and at 2x in both Normal and Eco. Lite is a formula: a few filters and a smooth clipper matched to the full circuit, with its own auto-level table.
+
+## Constraints & traps
+
+- **Every setting has the same 15-sample delay.** Switching never moves a track, so keep it that way.
+- **The default depends on the surface.** The plugin starts at High and `index.html` at Normal. The core uses no oversampling unless you ask for it.
+- **`circuits.html` doesn't ask for it.** Every circuit on that page runs at 1x and aliases more than in the plugin, so don't judge the plugin's sound there. Tracked in [#11](https://github.com/ichbtrv/mackie-channel/issues/11).
+
+## Tried and dropped
+
+Read this before you tune the solver. These were measured in November 2026.
+
+| Idea | Why it was dropped |
+| --- | --- |
+| EQ and fader without oversampling | Changes the top octave by about 0.3 dB at high Drive |
+| The whole circuit at 1x | Aliasing at −14 dB |
+| Skipping the op-amp clamps away from the rails | 5 to 15% faster, but not on bright clipping, where it matters |
+| Column-major matrix solve | 20% faster on x86, 10% slower on an M1 |
+| Extrapolating Newton's starting point | Slower on bright sound |
+| Keeping the Jacobian longer | More steps, and slower overall |
+| Stopping Newton on a predicted error | Only saves time with a loose test, which moves the output to about −70 dB |

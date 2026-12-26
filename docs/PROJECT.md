@@ -4,7 +4,9 @@ description: Who mackie-channel is for, what it does, and what it deliberately d
 
 # mackie-channel
 
-A circuit simulation of one input channel of a Mackie CR1604-VLZ, used as an overdrive. The interface is one **Drive** knob, which is the channel's TRIM pot. Everything was read from the CR1604-VLZ service manual: pod board 219 (mic/line preamp) and main board 220 (EQ, fader).
+A circuit simulation of one input channel of a Mackie 1604-VLZ Pro, used as an overdrive. The interface is one **Drive** knob, which is the channel's TRIM pot. Three more circuits, a Tube Screamer, a Fuzz Face and a Tweed Champ preamp, share the same knob.
+
+The parts match the 1604-VLZ Pro service manual. The preamp's wiring hasn't been checked against a Pro schematic, and nothing has been compared with a real desk. [Circuits](./internals/04_circuits.md) has the details.
 
 ## Who it's for
 
@@ -12,7 +14,8 @@ Electronic music producers who want the overdrive of a Mackie channel on bass an
 
 ## Principles
 
-- **The sound comes from the circuit.** Clipping, asymmetry and recovery come from solving the real parts, never from a waveshaper that imitates them. Lite is the one exception, and it is labelled as a formula. A value that has no published source is marked as assumed, never passed off as measured.
+- **The sound comes from the circuit.** Clipping, asymmetry and recovery come from solving the real parts, never from a waveshaper that imitates them. Lite is the one exception, and it is labelled as a formula.
+- **Assumptions are marked.** A value that has no published source is marked as assumed, never passed off as measured.
 
 ## Non-goals
 
