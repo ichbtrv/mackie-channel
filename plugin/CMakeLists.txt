@@ -3,6 +3,8 @@
 #   cmake -S plugin -B plugin/build -DCMAKE_BUILD_TYPE=Release
 #   cmake --build plugin/build --target Colourbox_VST3 -j8
 #
+# The build installs nothing. Add -DCOLOURBOX_INSTALL=ON to also copy the VST3 to your plug-ins folder.
+#
 # JUCE is read from ~/Developer/Plugins/JUCE (JUCE 8.0.10); pass -DJUCE_DIR=... for another copy.
 cmake_minimum_required(VERSION 3.22)
 
@@ -23,6 +25,8 @@ target_include_directories(MackieCore PUBLIC Source)
 # the plugin is a shared library, so the core it links in must be position independent
 set_target_properties(MackieCore PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
+option(COLOURBOX_INSTALL "Copy the VST3 to ~/Library/Audio/Plug-Ins/VST3/Johnny Hawk after each build" OFF)
+
 juce_add_plugin(Colourbox
     VERSION 1.5.0
     COMPANY_NAME "Johnny"
@@ -36,7 +40,7 @@ juce_add_plugin(Colourbox
     NEEDS_MIDI_OUTPUT FALSE
     IS_MIDI_EFFECT FALSE
     EDITOR_WANTS_KEYBOARD_FOCUS FALSE
-    COPY_PLUGIN_AFTER_BUILD TRUE
+    COPY_PLUGIN_AFTER_BUILD ${COLOURBOX_INSTALL}
     VST3_COPY_DIR "$ENV{HOME}/Library/Audio/Plug-Ins/VST3/Johnny Hawk"
     VST3_CATEGORIES Fx Distortion
     FORMATS VST3 Standalone)
@@ -63,7 +67,7 @@ target_link_libraries(Colourbox
         juce::juce_recommended_lto_flags
         juce::juce_recommended_warning_flags)
 
-# Null-test tools (tools/README.md): the core on its own, and a host that runs the installed VST3.
+# Null-test tools (tools/README.md): the core on its own, and a host that runs the built VST3.
 add_executable(corerender tools/corerender.cpp)
 target_link_libraries(corerender PRIVATE MackieCore)
 

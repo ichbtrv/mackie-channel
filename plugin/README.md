@@ -4,15 +4,28 @@ The circuit models in `../mackie-channel-core.js` and `../colour-circuits-core.j
 
 ## Build
 
-> [!WARNING]
-> The build **installs** the plugin to `~/Library/Audio/Plug-Ins/VST3/Johnny Hawk/`, replacing any `Colourbox.vst3` there. It also has the same plugin code as the older **VLZ Channel Drive**, so a DAW may load only one of the two. To build without installing, turn off `COPY_PLUGIN_AFTER_BUILD` in `CMakeLists.txt`.
-
 ```sh
 cmake -S plugin -B plugin/build -DCMAKE_BUILD_TYPE=Release
 cmake --build plugin/build --target Colourbox_VST3 -j8
 ```
 
+The plugin lands in `plugin/build/Colourbox_artefacts/Release/VST3/Colourbox.vst3`. Nothing is installed.
+
 You need the tools in [Local development](../docs/operations/00_development.md#prerequisites). JUCE is read from `~/Developer/Plugins/JUCE`; pass `-DJUCE_DIR=...` to use another copy.
+
+### Install
+
+> [!WARNING]
+> This replaces any `Colourbox.vst3` in `~/Library/Audio/Plug-Ins/VST3/Johnny Hawk/`. Colourbox also has the same plugin code as the older **VLZ Channel Drive**, so a DAW may load only one of the two.
+
+```sh
+cmake -S plugin -B plugin/build -DCOLOURBOX_INSTALL=ON
+cmake --build plugin/build --target Colourbox_VST3 -j8
+```
+
+CMake remembers the option, so every later build in that folder installs too. Configure with `-DCOLOURBOX_INSTALL=OFF` to stop.
+
+### Editor snapshot
 
 To see the editor without a DAW, build the `snapshot` target. It writes a PNG at the Drive setting you give:
 
@@ -22,10 +35,10 @@ plugin/build/snapshot_artefacts/Release/snapshot knob.png 0.35
 
 ## Null test
 
-This compares the **installed** VST3 with the JS cores, so build and install first.
+This compares the VST3 in `plugin/build` with the JS cores. It never loads an installed plugin.
 
 ```sh
-cmake --build plugin/build --target vst3null -j8
+cmake --build plugin/build --target Colourbox_VST3 vst3null -j8
 plugin/tools/nulltest.sh
 ```
 

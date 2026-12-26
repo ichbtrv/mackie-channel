@@ -28,7 +28,7 @@ python3 -m http.server 8000
 | Mackie channel | `http://localhost:8000/` |
 | Colour circuits | `http://localhost:8000/circuits.html` |
 
-Any port works. To build the plugin, follow the [plugin README](../../plugin/README.md#build). The build also **installs** it to `~/Library/Audio/Plug-Ins/VST3/Johnny Hawk/`, replacing any `Colourbox.vst3` there. Read the [warning](../../plugin/README.md#build) first if you have VLZ Channel Drive installed.
+Any port works. To build the plugin, follow the [plugin README](../../plugin/README.md#build). The build doesn't install it unless you turn on `COLOURBOX_INSTALL`.
 
 ## Sample audio
 
@@ -46,6 +46,7 @@ All optional. Only scripts and debugging use them.
 | `DRIVES`, `VERBOSE` | Drive settings to measure; print every row | `quality.js` |
 | `AMP` | Test signal level in volts | `lin.js` |
 | `SR` | Sample rate of the raw input | `corerender` |
+| `VST3` | Path of the plugin to test. `nulltest.sh` sets it | `vst3null` |
 | `LIVE` | `1` runs the plugin as if played live | `vst3null` |
 | `COLOURBOX_READY_FILE` | File the editor writes once its picture is drawn | Plugin |
 
