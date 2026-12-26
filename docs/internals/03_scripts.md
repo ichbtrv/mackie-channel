@@ -15,6 +15,7 @@ Plain Node scripts with no dependencies. Run them from the repo root. The ones t
 | `node tools/autolevel.js` | Measures the Mackie auto-level table | After a change to its gain or calibration |
 | `node tools/colour-autolevel.js` | Measures the colour circuits' tables | After a change to one of those circuits |
 | `node tools/bench.js` | Times each Mackie stage alone | When tuning the solver |
+| `node tools/render-hash.js` | Prints [hashes of the raw output](./02_testing.md#render-hashes) | Before and after a refactor |
 | `python3 plugin/web/src/make-graphics.py` | Builds `plugin/web/graphics.html` | After an edit in `plugin/web/src/` |
 
 `tools/dbg*.js`, `dc*.js` and `lin.js` are probes for a single solver problem: convergence, bias point and small-signal gain. The scripts in `plugin/tools/` are described in the [plugin README](../../plugin/README.md#null-test).
