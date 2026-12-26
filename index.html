@@ -106,7 +106,7 @@ canvas { width: 100%; height: 160px; display: block; border-radius: 4px; backgro
 .legend i { display: inline-block; width: 14px; height: 3px; vertical-align: middle; margin-right: 6px }
 details summary { cursor: pointer; font: 600 13px var(--f-display); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-soft) }
 details p, details li { max-width: 68ch; font-size: 13px }
-details ol { padding-left: 20px; margin: 8px 0 }
+details ol, details ul { padding-left: 20px; margin: 8px 0 }
 select { font: 13px var(--f-body); background: var(--card); color: var(--ink); border: 1px solid var(--ink-soft); border-radius: 3px; padding: 4px 6px }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important } }
 </style>
@@ -115,7 +115,11 @@ select { font: 13px var(--f-body); background: var(--card); color: var(--ink); b
 
 <div class="wrap">
   <section class="strip" aria-label="Channel strip">
-    <header><h1>1604-VLZ Pro · Ch 1</h1><span><a href="https://github.com/johnnyhawk02/mackie-channel" style="color:inherit">source</a></span></header>
+    <header><h1 id="title">1604-VLZ Pro · Ch 1</h1><span><a href="https://github.com/johnnyhawk02/mackie-channel" style="color:inherit">source</a></span></header>
+
+    <div class="seg" id="mixer" role="group" aria-label="Mixer" title="Which mixer's preamp to run. The lo cut, EQ and fader are the same on both.">
+      <button data-m="vlzpro" aria-pressed="true">1604-VLZ Pro</button><button data-m="vlz" aria-pressed="false">CR1604-VLZ</button>
+    </div>
 
     <div class="knob-area" id="knob" role="slider" tabindex="0" aria-label="Drive (trim)" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
       <svg viewBox="0 0 236 236" aria-hidden="true">
@@ -140,10 +144,10 @@ select { font: 13px var(--f-body); background: var(--card); color: var(--ink); b
     </div>
 
     <dl class="facts">
-      <dt>Trim R162 + R1 (gain leg)</dt><dd id="f-rg">–</dd>
-      <dt>Preamp gain (U17/U25 → U33)</dt><dd id="f-pre">–</dd>
-      <dt>C1 1000 µF low corner</dt><dd id="f-c1">–</dd>
-      <dt>Input pad (R220/R197)</dt><dd id="f-pad">–</dd>
+      <dt id="l-rg"></dt><dd id="f-rg">–</dd>
+      <dt id="l-pre"></dt><dd id="f-pre">–</dd>
+      <dt id="l-c1"></dt><dd id="f-c1">–</dd>
+      <dt id="l-pad"></dt><dd id="f-pad">–</dd>
       <dt>Auto level</dt><dd id="f-auto">–</dd>
     </dl>
   </section>
@@ -176,16 +180,26 @@ select { font: 13px var(--f-body); background: var(--card); color: var(--ink); b
     <section class="card">
       <details>
         <summary>What is modelled</summary>
-        <p>Every stage is a netlist of the parts in one input channel of a Mackie 1604-VLZ Pro, solved sample by sample as a nonlinear circuit (nodal analysis with Newton iteration). Nothing is a waveshaper: clipping, rail sticking and recovery come out of the transistors and op-amps. The wiring of the preamp's gain leg (C1, trim, R1) has not been checked against a Pro schematic.</p>
-        <ol>
+        <p>Every stage is a netlist of the parts in one input channel of a Mackie mixer, the 1604-VLZ Pro or the CR1604-VLZ before it, solved sample by sample as a nonlinear circuit (nodal analysis with Newton iteration). Nothing is a waveshaper: clipping, rail sticking and recovery come out of the transistors and op-amps. Only the preamp differs between the two mixers.</p>
+        <ol data-mixer="vlz" hidden>
+          <li><b>Line jack J103</b>: C109/C110, 10K series (R114/R115), 1K30 shunt (R166/R146) and the phantom feed resistors R102/R101, a −20.1 dB pad, driven unbalanced.</li>
+          <li><b>Preamp</b>: Q103/Q104 2SA1084 input pair, each with an IMBTA06 (Q101/Q102) carrying most of its current, fed through R106/R107 2K49, and the gain leg trim + C103 470 µF + R108 4.7 Ω.</li>
+          <li><b>U101A</b> NJM4560, which subtracts the two sides' currents (R109/R145, R105/R110).</li>
+          <li><b>Coupling</b> C104/R111, C121/R137, and the <b>lo cut</b> U104A when switched in.</li>
+        </ol>
+        <ol data-mixer="vlzpro">
           <li><b>Line jack J68</b>: C142/C126, 5K62 series (R220/R212), 1K50 shunt (R197/R168) and the phantom feed resistors R523/R524, a −14.9 dB pad, driven unbalanced.</li>
           <li><b>Preamp</b>: Q24/Q8 2SA1084 input pair (Ebers-Moll with Early effect), Q63/Q64/Q80 MMBT4403 current sources and reference, D80 1N4148 bias string, servo amps U17A/U25A, and the gain leg C1 1000 µF + trim + R1 3.32 Ω.</li>
           <li><b>U33A</b> differential amp (R492/R425/R370/R482).</li>
           <li><b>Main board coupling</b> C94/R167, C121/R137, and the <b>lo cut</b> U104A when switched in.</li>
+        </ol>
+        <p>Then, on both mixers:</p>
+        <ul>
           <li><b>EQ</b>: the full mid (U101A/B with R120/R121 and C114/C115) and the hi/low Baxandall around U105A, set flat.</li>
           <li><b>Fader at U</b>: R107 wiper into U103A, gain 1 + 1K1/510.</li>
-        </ol>
-        <p>Op-amps are a macromodel built from datasheet figures: gain-bandwidth, open-loop gain, output swing and output resistance. Values that are not in the Pro service manual or a datasheet are stated as assumptions in the README: the 2SA1084 saturation current, the trim pot's taper, the op-amp output resistance, and 0 dBFS = +18 dBu. Parts whose effect is above 90 kHz (small compensation caps, L1) are left out. Quality picks how hard the model works. High runs the whole circuit at 4x oversampling, as the offline renders do; Normal at 3x and Eco at 2x, which use less CPU but alias more on bright, heavily driven sounds. Lite is not the circuit: it is a formula of the preamp's gain, the C1 bass shelf and the U33A rail clip. It is about 100 times cheaper and close at low and mid Drive, but not at full Drive.</p>
+        </ul>
+        <p data-mixer="vlzpro">The wiring of the Pro preamp's gain leg (C1, trim, R1) has not been checked against a Pro schematic.</p>
+        <p>Op-amps are a macromodel built from datasheet figures: gain-bandwidth, open-loop gain, output swing and output resistance. Values that are not in a service manual or a datasheet are assumptions, listed in docs/internals/04_circuits.md: the 2SA1084 saturation current, the trim pot's taper, the op-amp output resistance, and 0 dBFS = +18 dBu. Parts whose effect is above 90 kHz (small compensation caps, the Pro's L1) are left out. Quality picks how hard the model works. High runs the whole circuit at 4x oversampling, as the offline renders do; Normal at 3x and Eco at 2x, which use less CPU but alias more on bright, heavily driven sounds. Lite is not the circuit: it is a formula of the preamp's gain, the gain leg's bass shelf and the preamp's rail clip. It is about 100 times cheaper and close at low and mid Drive, but not at full Drive.</p>
       </details>
     </section>
   </div>
@@ -199,14 +213,14 @@ select { font: 13px var(--f-body); background: var(--card); color: var(--ink); b
     ['19 Bass', 'samples/19-bass-6a.wav'], ['Arabian Sub', 'samples/arabian-sub-6a.wav'],
     ['Aura Bass', 'samples/aura-bass-9b.wav'], ['Beta Bass', 'samples/beta-bass-11a.wav'],
   ];
-  const state = { drive: 0, input: 'line', bypass: false, loop: true, quality: 'normal' };
+  const state = { drive: 0, input: 'line', bypass: false, loop: true, quality: 'normal', mixer: 'vlzpro' };
   const $ = (id) => document.getElementById(id);
   const fmtDb = (v) => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(1) + ' dB';
 
   // a local model instance only for the readouts (gain, Rg, corner)
-  const probe = new Core.MackieChannel(48000);
+  let probe = new Core.MackieChannel(48000);
   function params() {
-    return { drive: state.drive, quality: state.quality }; // everything else stays at the core's defaults (line in, auto level on)
+    return { drive: state.drive, quality: state.quality, mixer: state.mixer }; // everything else stays at the core's defaults (line in, auto level on)
   }
 
   /* ---------------- knob ---------------- */
@@ -214,7 +228,7 @@ select { font: 13px var(--f-body); background: var(--card); color: var(--ink); b
   const ticksG = $('ticks');
   function gainAt(rot, input) { probe.setParams({ drive: rot, input }); return probe.info(); }
   function drawTicks() {
-    const ns = 'http://www.w3.org/2000/svg'; ticksG.innerHTML = '';
+    const ns = 'http://www.w3.org/2000/svg'; ticksG.replaceChildren();
     const lo = gainAt(0, state.input).channelGainDb, hi = gainAt(1, state.input).channelGainDb;
     const marks = state.input === 'mic' ? [0, 10, 20, 30, 40, 50, 60] : [-10, 0, 10, 20, 30, 40, 50];
     const angOf = (db) => A0 + (db - lo) / (hi - lo) * (A1 - A0);
@@ -272,10 +286,12 @@ select { font: 13px var(--f-body); background: var(--card); color: var(--ink); b
     state.quality = b.dataset.q;
     $('quality').querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === b));
     push();
-  }; }); toggle('loop', 'loop', () => { if (src) src.loop = state.loop; });
+  }; });
+  $('mixer').querySelectorAll('button').forEach((b) => { b.onclick = () => { state.mixer = b.dataset.m; showMixer(); push(); }; });
+  toggle('loop', 'loop', () => { if (src) src.loop = state.loop; });
 
   /* ---------------- audio ---------------- */
-  let spQuality = null, ctx = null, node = null, port = null, spModels = null, src = null, buffer = null, playing = false, anIn, anOut, latestPeaks = null;
+  let spKey = null, ctx = null, node = null, port = null, spModels = null, src = null, buffer = null, playing = false, anIn, anOut, latestPeaks = null;
   const status = (t) => { $('status').textContent = t; };
   function push() {
     const msg = { params: params(), bypass: state.bypass };
@@ -296,8 +312,8 @@ select { font: 13px var(--f-body); background: var(--card); color: var(--ink); b
         const x = this.x; x.fill(0);
         for (const c of inp) for (let i = 0; i < n; i++) x[i] += c[i] / inp.length;
         if (!this.ch) this.ch = new MackieChannel(sampleRate, this.params);
-        else if (this.ch.quality !== this.params.quality && !this.old) {
-          // a Quality change: a new channel, crossfaded in over 20 ms
+        else if ((this.ch.quality !== this.params.quality || this.ch.mixer !== this.params.mixer) && !this.old) {
+          // a Quality or Mixer change: a new channel, crossfaded in over 20 ms
           this.old = this.ch; this.ch = new MackieChannel(sampleRate, this.params); this.fade = 0; this.yo = new Float32Array(n);
         }
         this.ch.process(x, this.y);
@@ -326,12 +342,13 @@ select { font: 13px var(--f-body); background: var(--card); color: var(--ink); b
     } catch (err) {
       // fallback: ScriptProcessor on the main thread, same core
       node = ctx.createScriptProcessor(1024, 2, 2); spModels = [new Core.MackieChannel(ctx.sampleRate, params())];
-      spQuality = state.quality;
+      const modelKey = () => state.mixer + '|' + state.quality;
+      spKey = modelKey();
       const xm = new Float32Array(1024), ym = new Float32Array(1024);
       node.onaudioprocess = (e) => {
         const ib = e.inputBuffer, ob = e.outputBuffer; xm.fill(0);
         for (let c = 0; c < ib.numberOfChannels; c++) { const d = ib.getChannelData(c); for (let i = 0; i < 1024; i++) xm[i] += d[i] / ib.numberOfChannels; }
-        if (spQuality !== state.quality) { spQuality = state.quality; spModels[0] = new Core.MackieChannel(ctx.sampleRate, params()); }
+        if (spKey !== modelKey()) { spKey = modelKey(); spModels[0] = new Core.MackieChannel(ctx.sampleRate, params()); }
         spModels[0].process(xm, ym);
         for (let c = 0; c < ob.numberOfChannels; c++) ob.getChannelData(c).set(state.bypass ? xm : ym);
         latestPeaks = spModels[0].readPeaks();
@@ -375,30 +392,44 @@ select { font: 13px var(--f-body); background: var(--card); color: var(--ink); b
   drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('over'); readFile(e.dataTransfer.files[0]); });
 
   /* ---------------- meters + scope ---------------- */
-  const STAGES = [
-    ['pre', 'Preamp', 'U17A / U25A · NJM2068', Core.LIMITS.pre],
-    ['diff', 'Diff amp', 'U33A · NJM2068', Core.LIMITS.diff],
-    ['eq', 'EQ stage', 'U101B · NJM4560', Core.LIMITS.eq],
-    ['fader', 'Fader amp', 'U103A · NJM4560', Core.LIMITS.fader],
-  ];
+  // what the page says about each mixer: its preamp's op-amps and parts. The rest is shared.
+  const MAIN_STAGES = [['eq', 'EQ stage', 'U101B · NJM4560'], ['fader', 'Fader amp', 'U103A · NJM4560']];
+  const PANELS = {
+    vlzpro: { title: '1604-VLZ Pro · Ch 1', rg: 'Trim R162 + R1 (gain leg)', pre: 'Preamp gain (U17/U25 → U33)', c1: 'C1 1000 µF low corner', pad: 'Input pad (R220/R197)',
+      stages: [['pre', 'Preamp', 'U17A / U25A · NJM2068'], ['diff', 'Diff amp', 'U33A · NJM2068'], ...MAIN_STAGES] },
+    vlz: { title: 'CR1604-VLZ · Ch 1', rg: 'Trim R162 + R108 (gain leg)', pre: 'Preamp gain (Q103/Q104 → U101)', c1: 'C103 470 µF low corner', pad: 'Input pad (R114/R166)',
+      stages: [['diff', 'Preamp', 'U101A · NJM4560'], ...MAIN_STAGES] },
+  };
+  let stages = [];
   const meters = $('meters'), held = {}; let lastT = performance.now(), olUntil = 0;
-  STAGES.forEach(([k, name, part]) => {
-    const row = document.createElement('div'); row.className = 'meter'; row.id = 'm-' + k;
-    row.innerHTML = `<div class="name"><b>${name}</b><span>${part}</span></div><div class="bar"><i></i></div><div class="val">–</div>`;
-    meters.appendChild(row); held[k] = 0;
-  });
+  function showMixer() {
+    const panel = PANELS[state.mixer], limits = Core.MIXERS[state.mixer].limits;
+    probe = new Core.MackieChannel(48000, { mixer: state.mixer });
+    $('title').textContent = panel.title;
+    for (const k of ['rg', 'pre', 'c1', 'pad']) $('l-' + k).textContent = panel[k];
+    $('mixer').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.m === state.mixer));
+    document.querySelectorAll('[data-mixer]').forEach((el) => { el.hidden = el.dataset.mixer !== state.mixer; });
+    stages = panel.stages.map(([k, name, part]) => [k, name, part, limits[k]]);
+    meters.replaceChildren(); latestPeaks = null;
+    stages.forEach(([k, name, part]) => {
+      const row = document.createElement('div'); row.className = 'meter'; row.id = 'm-' + k;
+      row.innerHTML = `<div class="name"><b>${name}</b><span>${part}</span></div><div class="bar"><i></i></div><div class="val">–</div>`;
+      meters.appendChild(row); held[k] = 0;
+    });
+    drawTicks(); renderKnob();
+  }
+  const CLIP_AT = 0.97; // of an op-amp's swing
   function updateMeters() {
     const now = performance.now(), decay = Math.exp(-(now - lastT) / 400); lastT = now;
     const p = latestPeaks || {}; latestPeaks = null; let anyClip = false, anySignal = false;
-    STAGES.forEach(([k, , , r]) => {
-      const lim0 = Math.min(r.pos, -r.neg);
-      if ((p[k] || 0) > r.knee * lim0) olUntil = now + 350;   // OL latches like the panel LED
+    stages.forEach(([k, , , lim]) => {
+      if ((p[k] || 0) > CLIP_AT * lim) olUntil = now + 350;   // OL latches like the panel LED
       held[k] = Math.max(p[k] || 0, held[k] * decay);
-      const lim = Math.min(r.pos, -r.neg), db = 20 * Math.log10(Math.max(held[k], 1e-6) / lim);
+      const db = 20 * Math.log10(Math.max(held[k], 1e-6) / lim);
       const row = $('m-' + k), bar = row.querySelector('i'), fr = Math.max(0, Math.min(1, (db + 30) / 30));
       const full = row.querySelector('.bar').clientWidth;
       bar.style.width = (fr * 100) + '%'; bar.style.setProperty('--full', full + 'px');
-      const clip = held[k] > r.knee * lim * 0.97; row.classList.toggle('clip', clip); anySignal ||= db > -40;
+      const clip = held[k] > CLIP_AT * lim * 0.97; row.classList.toggle('clip', clip); anySignal ||= db > -40;
       row.querySelector('.val').textContent = held[k] < 0.01 ? '–' : held[k].toFixed(1) + ' V';
     });
     $('ol-led').className = 'led' + (now < olUntil && playing ? ' on-hot' : anySignal && playing ? ' on-ok' : '');
@@ -419,7 +450,7 @@ select { font: 13px var(--f-body); background: var(--card); color: var(--ink); b
   }
   function frame() { updateMeters(); drawScope(); requestAnimationFrame(frame); }
 
-  drawTicks(); renderKnob(); drawScope();
+  showMixer(); drawScope();
 })();
 </script>
 </body>

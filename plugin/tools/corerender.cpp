@@ -1,6 +1,7 @@
 // Core-only render: raw mono float32 in -> raw float32 out, the same steps as
 // tools/render.js (pad by the latency, trim it off). Optional drive automation:
 //   corerender in.f32 out.f32 <drive> [oversample=4 | lite | eco | normal | high] [block=128] [drive2 at-sample]
+// MIXER=vlz renders the CR1604-VLZ instead of the 1604-VLZ Pro.
 // CIRCUIT=ts808|fuzz|tweed renders that colour circuit instead (oversample a number, or lite).
 #include "../Source/MackieChannelCore.h"
 #include "../Source/ColourCircuitsCore.h"
@@ -16,7 +17,14 @@ int main (int argc, char** argv)
     if (argc < 4) { std::fprintf (stderr, "usage: corerender in.f32 out.f32 drive [os] [block] [drive2 at]\n"); return 1; }
     FILE* fi = std::fopen (argv[1], "rb"); if (! fi) return 1;
     std::vector<float> x; float b; while (std::fread (&b, 4, 1, fi) == 1) x.push_back (b); std::fclose (fi);
-    mackie::Options o; o.drive = std::atof (argv[3]); o.oversample = argc > 4 ? std::atoi (argv[4]) : 4;
+    mackie::Options o; o.drive = std::atof (argv[3]);
+    if (const char* mixer = std::getenv ("MIXER"))
+    {
+        const std::string mn = mixer;
+        if (mn != "vlz" && mn != "vlzpro") { std::fprintf (stderr, "unknown MIXER %s. Use vlz or vlzpro.\n", mixer); return 1; }
+        o.mixer = mn == "vlz" ? mackie::Mixer::Vlz : mackie::Mixer::VlzPro;
+    }
+    o.oversample = argc > 4 ? std::atoi (argv[4]) : 4;
     if (argc > 4) { const std::string qn = argv[4]; o.quality = qn == "eco" ? 0 : qn == "normal" ? 1 : qn == "high" ? 2 : qn == "lite" ? 3 : -1; }
     const int block = argc > 5 ? std::atoi (argv[5]) : (int) x.size() + 64;
     const double drive2 = argc > 7 ? std::atof (argv[6]) : -1; const long at = argc > 7 ? std::atol (argv[7]) : -1;

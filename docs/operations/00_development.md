@@ -28,7 +28,7 @@ python3 -m http.server 8000
 | Mackie channel | `http://localhost:8000/` |
 | Colour circuits | `http://localhost:8000/circuits.html` |
 
-Any port works. To build the plugin, follow the [plugin README](../../plugin/README.md#build). The build doesn't install it unless you turn on `COLOURBOX_INSTALL`.
+Any port works. To build the plugins, follow the [plugin README](../../plugin/README.md#build). The build doesn't install them unless you turn on `COLOURBOX_INSTALL`.
 
 ## Sample audio
 
@@ -41,6 +41,7 @@ All optional. Only scripts and debugging use them.
 | Name | Purpose | Read by |
 | --- | --- | --- |
 | `AUTOLEVEL` | `0` turns auto level off | `render.js`, `colour-render.js` |
+| `MIXER` | Picks the Mackie: `vlz` or `vlzpro` (the default) | The Mackie scripts in `tools/`, `jsrender.js`, `corerender` |
 | `QUALITY` | Picks a Quality preset | `colour-*.js`, `vst3null` |
 | `CIRCUIT` | Picks a circuit | `plugin/tools/` |
 | `DRIVES`, `VERBOSE` | Drive settings to measure; print every row | `quality.js` |

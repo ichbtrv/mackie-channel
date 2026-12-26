@@ -17,12 +17,14 @@ Plain Node scripts with no dependencies. Run them from the repo root. The ones t
 | `node tools/taps.js --write` | Writes `OversamplerTaps.h` from the Mackie core | After a change to the oversampling filter |
 | `node tools/bench.js` | Times each Mackie stage alone | When tuning the solver |
 | `node tools/render-hash.js` | Prints [hashes of the raw output](./02_testing.md#render-hashes) | Before and after a refactor |
+| `node tools/picture-table.js` | Compares the plugin picture's harmonics table with the circuits. `--write vlz` replaces one circuit's part | After a change to a circuit |
 | `python3 plugin/web/src/make-graphics.py` | Builds `plugin/web/graphics.html` | After an edit in `plugin/web/src/` |
 
 `tools/dbg*.js`, `dc*.js` and `lin.js` are probes for a single solver problem: convergence, bias point and small-signal gain. The scripts in `plugin/tools/` are described in the [plugin README](../../plugin/README.md#null-test).
 
 ## Gotchas
 
+- **The Mackie scripts run the 1604-VLZ Pro** unless you set `MIXER=vlz`.
 - **The auto-level scripts only print.** Paste the table into the JS core, then into its C++ twin.
 - **The render scripts overwrite** the output file without asking, and write 16-bit mono.
 - **`autolevel.js` and `test.js` run without oversampling.** The renders and the plugin don't.

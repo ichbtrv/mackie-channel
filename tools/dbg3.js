@@ -1,7 +1,8 @@
 const core = require('../mackie-channel-core.js');
-const P = { input: 'line', trimOhms: core.trimResistance(1) };
+const mixer = process.env.MIXER || 'vlzpro', { stageA } = core.MIXERS[mixer];
+const P = { input: 'line', trimOhms: core.trimResistance(1, mixer) };
 const fs = 96000, T = 1 / fs;
-const A = new core.Circuit(core.stageA(P), T);
+const A = new core.Circuit(stageA(P), T);
 const u = new Float64Array([0, 0, 16, -16]); A.settle(u, T);
 for (let n = 0; n < 10; n++) { u[0] = 0.087 * Math.sin(2 * Math.PI * 1000 * n / fs); A.step(u); }
 // now instrument step 10
@@ -15,7 +16,7 @@ console.log('f', Array.from(A.f).map(x => x.toExponential(1)).join(' '));
 console.log(A.devs.map(d => d.k + '@' + d.p).join(' '));
 // redo with dx printing
 {
-const B = new core.Circuit(core.stageA(P), T); const uu = new Float64Array([0, 0, 16, -16]); B.settle(uu, T);
+const B = new core.Circuit(stageA(P), T); const uu = new Float64Array([0, 0, 16, -16]); B.settle(uu, T);
 for (let n = 0; n < 10; n++) { uu[0] = 0.087 * Math.sin(2 * Math.PI * 1000 * n / fs); B.step(uu); }
 uu[0] = 0.087 * Math.sin(2 * Math.PI * 1000 * 10 / fs);
 const origS = B.residual.bind(B); let k = 0;

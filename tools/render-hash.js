@@ -12,6 +12,7 @@ function loadCores() {
   const colour = (model) => ({ settings: ['1x', '2x', '4x', 'lite', 'lite2'], create: (sr, opts) => new ColourCircuit(sr, { model, ...opts }) });
   return {
     mackie: { settings: ['1x', '4x', 'eco', 'normal', 'high', 'lite', 'lite2'], create: (sr, opts) => new MackieChannel(sr, opts) },
+    vlz: { settings: ['1x', '4x', 'eco', 'normal', 'high', 'lite'], create: (sr, opts) => new MackieChannel(sr, { mixer: 'vlz', ...opts }) },
     ts808: colour('ts808'), fuzz: colour('fuzz'), tweed: colour('tweed'),
   };
 }

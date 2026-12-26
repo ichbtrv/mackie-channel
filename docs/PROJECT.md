@@ -4,13 +4,13 @@ description: Who mackie-channel is for, what it does, and what it deliberately d
 
 # mackie-channel
 
-A circuit simulation of one input channel of a Mackie 1604-VLZ Pro, used as an overdrive. The interface is one **Drive** knob, which is the channel's TRIM pot. Three more circuits, a Tube Screamer, a Fuzz Face and a Tweed Champ preamp, share the same knob.
+A circuit simulation of one input channel of two Mackie mixers, the 1604-VLZ Pro and the CR1604-VLZ before it, used as an overdrive. The interface is one **Drive** knob, which is the channel's TRIM pot. Three more circuits, a Tube Screamer, a Fuzz Face and a Tweed Champ preamp, share the same knob.
 
-The parts match the 1604-VLZ Pro service manual. The wiring of the preamp's gain leg hasn't been checked against a Pro schematic, and nothing has been compared with a real desk. [Circuits](./internals/04_circuits.md) has the details.
+The parts match each mixer's service manual. The wiring of the Pro preamp's gain leg hasn't been checked against a Pro schematic, and nothing has been compared with a real desk. [Circuits](./internals/04_circuits.md) has the details.
 
 ## Who it's for
 
-Electronic music producers who want the overdrive of a Mackie channel on bass and synths. They use it in a DAW as the Colourbox VST3, or try it in the browser first.
+Electronic music producers who want the overdrive of a Mackie channel on bass and synths. They use it in a DAW as one of the two Colourbox VST3s, or try it in the browser first.
 
 ## Principles
 

@@ -22,6 +22,7 @@ static constexpr double EXP80 = 5.54062238439351e34;
 // ============================================================================
 static const BjtModel MMBT4403 { 650.6e-18, 216.2, 3.578, 115.7 };
 static const BjtModel Q2SA1084 { 1e-13, 400, 4, 100 };
+static const BjtModel MMBTA06 { 50.8e-15, 479, 4, 161, true };
 static const DiodeModel D1N4148 { 2.52e-9, 1.752 };
 static const OpAmpModel NJM2068 { 27e6, 6e6, jsmath::pow (10.0, 110.0 / 20.0), 1.5, 30e-12, 50 };
 static const OpAmpModel NJM4560 { 10e6, 4e6, jsmath::pow (10.0, 100.0 / 20.0), 1.0, 30e-12, 50 };
@@ -620,6 +621,7 @@ void Circuit::settle (const double* u, double T_)
 // The schematic, stage by stage
 // ============================================================================
 static constexpr double VCC = 16, VEE = -16;
+static constexpr double VLZ_RF = 3920, VLZ_RE = 2490, VLZ_RG_MIN = 4.7; // R109 = R145, R106 = R107, R108
 
 // Pot model: a 3-terminal pot of total R with wiper ratio a (0 = end "a").
 static void pot (Netlist& net, const std::string& endA, const std::string& wiper, const std::string& endB,
@@ -666,6 +668,38 @@ static std::shared_ptr<Netlist> stageA (std::shared_ptr<PV> P)
     n.R ("O33", "D33n", 5110);                                    // R482
     n.U ("U33A", "D33p", "D33n", "O33", NJM2068, VCC, VEE);
     n.out ("pre_hot", "Oh"); n.out ("pre_cold", "Oc"); n.out ("diff", "O33");
+    return np;
+}
+
+// Stage A of the CR1604-VLZ
+template <typename PV>
+static std::shared_ptr<Netlist> stageAVlz (std::shared_ptr<PV> P)
+{
+    auto np = std::make_shared<Netlist>(); Netlist& n = *np;
+    n.V ("in", "SRC"); n.V ("inN", "SRCN");
+    n.V ("vcc", "VCC"); n.V ("vee", "VEE");
+    if (! P->mic)
+    {
+        n.C ("SRC", "LTh", 47e-6); n.R ("LTh", "Bh", 10000);      // C109, R114
+        n.C ("SRCN", "LTc", 47e-6); n.R ("LTc", "Bc", 10000);     // C110, R115
+    }
+    else
+    {
+        n.R ("SRC", "MPh", 4.7); n.R ("SRCN", "MPc", 4.7);        // R123, R124
+    }
+    n.C ("MPh", "Bh", 47e-6); n.C ("MPc", "Bc", 47e-6);           // C102, C101
+    n.R ("MPh", "0", 6810); n.R ("MPc", "0", 6810);               // R102, R101
+    n.R ("Bh", "0", 1300); n.R ("Bc", "0", 1300);                 // R166, R146
+    n.Q ("Ch", "Bh", "Eh", Q2SA1084);                             // Q103
+    n.Q ("Eh", "Ch", "Nn", MMBTA06); n.R ("Ch", "Nn", 510);       // Q101, R103
+    n.Q ("Cc", "Bc", "Ec", Q2SA1084);                             // Q104
+    n.Q ("Ec", "Cc", "Np", MMBTA06); n.R ("Cc", "Np", 510);       // Q102, R104
+    n.R ("Eh", "VCC", 2490); n.R ("Ec", "VCC", 2490);             // R106, R107
+    n.RV ("Eh", "G1", [P] { return P->trimOhms + VLZ_RG_MIN; }); n.C ("G1", "Ec", 470e-6); // R162, R108, C103
+    n.R ("Nn", "VEE", 825); n.R ("Np", "VEE", 825);               // R105, R110
+    n.R ("Np", "0", 3920); n.R ("O1", "Nn", 3920);                // R145, R109
+    n.U ("U101A", "Np", "Nn", "O1", NJM4560, VCC, VEE);
+    n.out ("diff", "O1");
     return np;
 }
 
@@ -721,23 +755,35 @@ static std::shared_ptr<Netlist> stageC (std::shared_ptr<PV> P)
 // Controls that are not on the schematic
 // ============================================================================
 static constexpr double RFB = 5110, RG_MIN = 3.32;
-static const double AUTO_LEVEL_RAW[21] = { -15.19, -12.01, -8.83, -5.65, -2.46, 0.72, 3.9, 6.69, 8.62, 9.89, 10.72, 11.27,
-                                           11.67, 12, 12.28, 12.53, 12.75, 12.92, 13.08, 13.21, 13.32 };
-static double autoLevelDb (int k) { return AUTO_LEVEL_RAW[k] + 0.23; }
+// every table, raw as measured, and the shift the JS adds to it
+struct AutoLevel { double raw[21]; double shift; double db (int k) const { return raw[k] + shift; } };
+static const AutoLevel AUTO_LEVEL { { -15.19, -12.01, -8.83, -5.65, -2.46, 0.72, 3.9, 6.69, 8.62, 9.89, 10.72, 11.27,
+                                      11.67, 12, 12.28, 12.53, 12.75, 12.92, 13.08, 13.21, 13.32 }, 0.23 };
+static const AutoLevel VLZ_AUTO_LEVEL { { -10.76, -8.03, -5.31, -2.58, 0.14, 2.86, 5.51, 7.6, 9.07, 10.09, 10.81, 11.32,
+                                          11.69, 11.99, 12.25, 12.48, 12.69, 12.88, 13.04, 13.19, 13.31 }, 0.24 };
 
-double autoLevelGain (double rot)
+double autoLevelGain (double rot, Mixer mixer)
 {
+    const AutoLevel& A = mixer == Mixer::Vlz ? VLZ_AUTO_LEVEL : AUTO_LEVEL;
     const double x = std::min (1.0, std::max (0.0, rot)) * (21 - 1);
     const int i = (int) std::min (21.0 - 2, std::floor (x)); const double t = x - i;
-    return jsmath::pow (10.0, -(autoLevelDb (i) + t * (autoLevelDb (i + 1) - autoLevelDb (i))) / 20);
+    return jsmath::pow (10.0, -(A.db (i) + t * (A.db (i + 1) - A.db (i))) / 20);
 }
 
 static constexpr double DRIVE_TICK = 5e-3; // s between stage A rebuilds while Drive glides
 static const double GD_MIN = 1 + 2 * RFB / (10000 + RG_MIN), GD_MAX = 1 + 2 * RFB / RG_MIN;
 
-double trimResistance (double rotation)
+static double vlzGain (double rg) { return VLZ_RF * (2 / rg + 1 / VLZ_RE); }
+static const double VLZ_GAIN_MIN = vlzGain (5000 + VLZ_RG_MIN), VLZ_GAIN_MAX = vlzGain (VLZ_RG_MIN);
+
+double trimResistance (double rotation, Mixer mixer)
 {
     const double r = std::min (1.0, std::max (0.0, rotation));
+    if (mixer == Mixer::Vlz)
+    {
+        const double g = jsmath::exp (jsmath::log (VLZ_GAIN_MIN) + r * (jsmath::log (VLZ_GAIN_MAX) - jsmath::log (VLZ_GAIN_MIN)));
+        return std::max (0.0, 2 / (g / VLZ_RF - 1 / VLZ_RE) - VLZ_RG_MIN);
+    }
     const double gd = jsmath::exp (jsmath::log (GD_MIN) + r * (jsmath::log (GD_MAX) - jsmath::log (GD_MIN)));
     return std::max (0.0, 2 * RFB / (gd - 1) - RG_MIN);
 }
@@ -821,7 +867,7 @@ MackieChannel::MackieChannel (double sampleRate, const Options& opts)
 
 void MackieChannel::derive()
 {
-    P->trimOhms = trimResistance (driveNow);
+    P->trimOhms = trimResistance (driveNow, p.mixer);
     const double tau = std::max (0.0, p.driveSlewMs) / 1000;
     slewA = tau > 0 ? 1 - jsmath::exp (-2 * T / tau) : 1;
     slewTick = (int) std::max (1.0, std::floor (DRIVE_TICK / T + 0.5));
@@ -832,7 +878,7 @@ void MackieChannel::derive()
     P->faderRatio = p.faderDb <= -90 ? 0 : std::min (1.0, jsmath::pow (10.0, p.faderDb / 20) / ampGain);
     inGain = p.fullScaleVolts;
     outGainBase = jsmath::pow (10.0, p.outputDb / 20) / p.fullScaleVolts;
-    outGain = outGainBase * (p.autoLevel ? autoLevelGain (driveNow) : 1);
+    outGain = outGainBase * (p.autoLevel ? autoLevelGain (driveNow, p.mixer) : 1);
 }
 
 void MackieChannel::build (bool fresh)
@@ -841,7 +887,7 @@ void MackieChannel::build (bool fresh)
     if (fresh || key != topoKey)
     {
         topoKey = key;
-        A = std::make_unique<Circuit> (stageA (P), T);
+        A = std::make_unique<Circuit> (p.mixer == Mixer::Vlz ? stageAVlz (P) : stageA (P), T);
         B = std::make_unique<Circuit> (stageB (P), T);
         C = std::make_unique<Circuit> (stageC (P), T);
         A->setTol (tol); B->setTol (tol); C->setTol (tol);
@@ -851,7 +897,9 @@ void MackieChannel::build (bool fresh)
         B->settle (uB.data(), T);
         uC[0] = B->y[B->outIndex ("post")];
         C->settle (uC.data(), T);
-        ixHot = A->outIndex ("pre_hot"); ixCold = A->outIndex ("pre_cold"); ixDiff = A->outIndex ("diff");
+        ixDiff = A->outIndex ("diff");
+        auto pre = [this] (const char* k) { const int i = A->outIndex (k); return i < 0 ? ixDiff : i; };
+        ixHot = pre ("pre_hot"); ixCold = pre ("pre_cold");
         ixPost = B->outIndex ("post"); ixMid = B->outIndex ("eqmid"); ixVa = B->outIndex ("va");
         ixFader = C->outIndex ("fader");
     }
@@ -908,8 +956,8 @@ void MackieChannel::process (const float* input, float* output, int n)
                 double d = driveNow + (m1 - driveNow) * a;
                 if (std::abs (target - d) < 1e-5 && std::abs (target - m1) < 1e-5) { d = driveMid = target; gliding = false; }
                 driveNow = d;
-                P->trimOhms = trimResistance (d);
-                if (p.autoLevel) outGain = outGainBase * autoLevelGain (d);
+                P->trimOhms = trimResistance (d, p.mixer);
+                if (p.autoLevel) outGain = outGainBase * autoLevelGain (d, p.mixer);
                 if (! gliding || ++slewCount >= slewTick) { slewCount = 0; cA.setT (T); }
                 else cA.updateRV();
             }
@@ -934,23 +982,50 @@ void MackieChannel::takeStateFrom (const MackieChannel& o)
     if (lite || o.lite || ! A || ! o.A) return;
     if (pending) { pending = false; build (false); }
     driveNow = o.driveNow; driveMid = o.driveMid; slewCount = 0;
-    P->trimOhms = trimResistance (driveNow);
-    if (p.autoLevel) outGain = outGainBase * autoLevelGain (driveNow);
+    P->trimOhms = trimResistance (driveNow, p.mixer);
+    if (p.autoLevel) outGain = outGainBase * autoLevelGain (driveNow, p.mixer);
     A->setT (T); // restamp the trim at the Drive the other channel is at
     A->takeState (*o.A); B->takeState (*o.B); C->takeState (*o.C);
     ovs.takeInputHistory (o.ovs);
 }
 
 // 'lite': the channel as a formula (see _processLite in the JS core)
-static const double LINE_PAD = (1 / (1 / 1500.0 + 1 / 6810.0)) / (5620 + 1 / (1 / 1500.0 + 1 / 6810.0));
-static const double LITE_TRIM = jsmath::pow (10.0, -0.3 / 20);
+static double linePad (double series, double base) { return (1 / (1 / base + 1 / 6810.0)) / (series + 1 / (1 / base + 1 / 6810.0)); }
+static constexpr double VLZ_PAIR_OHMS = 0.55;
+
+// What differs between the two mixers outside the netlist (MIXERS in the JS core)
+struct MixerData
+{
+    double rgMin, gainLegCap, linePad, limit, liteTrim;
+    double (*preGain) (double rg);
+    double (*liteGain) (double v, double vc, double rg);
+    double (*litePre) (double peak, double L);
+};
+static const MixerData VLZ_PRO_DATA {
+    RG_MIN, 1000e-6, linePad (5620, 1500), VCC - NJM2068.headroom, jsmath::pow (10.0, -0.3 / 20),
+    [] (double rg) { return (1 + 2 * RFB / rg) * 5110 / 10000; },
+    [] (double v, double vc, double rg) { return (RFB / 10000) * (v + 2 * RFB * (v - vc) / rg); },
+    [] (double peak, double L) { return std::min (L, peak / (2 * RFB / 10000)); } };
+static const MixerData VLZ_DATA {
+    VLZ_RG_MIN, 470e-6, linePad (10000, 1300), VCC - NJM4560.headroom, jsmath::pow (10.0, -0.33 / 20),
+    vlzGain,
+    [] (double v, double vc, double rg) { return VLZ_RF * (v / VLZ_RE + 2 * (v - vc) / (rg + VLZ_PAIR_OHMS)); },
+    [] (double peak, double) { return peak; } };
+static const MixerData& dataOf (Mixer mixer) { return mixer == Mixer::Vlz ? VLZ_DATA : VLZ_PRO_DATA; }
+
+double channelGainDb (double rotation, Mixer mixer)
+{
+    const MixerData& mx = dataOf (mixer);
+    return 20 * std::log10 (mx.linePad * mx.preGain (trimResistance (rotation, mixer) + mx.rgMin));
+}
 
 void MackieChannel::processLite (const float* input, float* output, int n)
 {
     double* buf = osBuf.data();
-    const double target = p.drive, pad = LINE_PAD * inGain, L = VCC - NJM2068.headroom, kc = T / 1000e-6;
+    const MixerData& mx = dataOf (p.mixer);
+    const double target = p.drive, pad = mx.linePad * inGain, L = mx.limit, kc = T / mx.gainLegCap;
     bool gliding = driveNow != target;
-    double rg = trimResistance (driveNow) + RG_MIN, pmax = 0;
+    double rg = trimResistance (driveNow, p.mixer) + mx.rgMin, pmax = 0;
     for (int s = 0; s < n; s++)
     {
         const double* up = ovs.up (input[s] * pad);
@@ -961,20 +1036,20 @@ void MackieChannel::processLite (const float* input, float* output, int n)
                 const double a = slewA; const double m1 = driveMid += (target - driveMid) * a;
                 double d = driveNow + (m1 - driveNow) * a;
                 if (std::abs (target - d) < 1e-5 && std::abs (target - m1) < 1e-5) { d = driveMid = target; gliding = false; }
-                driveNow = d; rg = trimResistance (d) + RG_MIN;
-                if (p.autoLevel) outGain = outGainBase * autoLevelGain (d);
+                driveNow = d; rg = trimResistance (d, p.mixer) + mx.rgMin;
+                if (p.autoLevel) outGain = outGainBase * autoLevelGain (d, p.mixer);
             }
             const double v = up[k];
             vc = (vc + kc * v / rg) / (1 + kc / rg);
-            double d = (RFB / 10000) * (v + 2 * RFB * (v - vc) / rg);
+            double d = mx.liteGain (v, vc, rg);
             if (d > L) d = L; else if (d < -L) d = -L;
             const double ad = std::abs (d); if (ad > pmax) pmax = ad;
             buf[k] = d;
         }
-        output[s] = (float) (ovs.down (buf, os) * outGain * LITE_TRIM);
+        output[s] = (float) (ovs.down (buf, os) * outGain * mx.liteTrim);
     }
     if (pmax > peaks.diff) peaks.diff = peaks.eq = peaks.fader = pmax;
-    const double pp = std::min (L, pmax / (2 * RFB / 10000)); if (pp > peaks.pre) peaks.pre = pp;
+    const double pp = mx.litePre (pmax, L); if (pp > peaks.pre) peaks.pre = pp;
 }
 
 } // namespace mackie

@@ -110,6 +110,7 @@ void ColourboxEditor::timerCallback()
     auto* o = new juce::DynamicObject();
     o->setProperty ("drive", drive);
     o->setProperty ("circuit", circuitIndex);
+    o->setProperty ("mixer", ColourboxProcessor::mixer == mackie::Mixer::Vlz ? "vlz" : "vlzpro");
     screen.emitEventIfBrowserIsVisible ("state", juce::var (o));
 }
 

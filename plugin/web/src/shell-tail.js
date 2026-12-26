@@ -69,7 +69,10 @@ const emit = (id, payload) => { try { if (backend) backend.emitEvent(id, payload
 let drag = null;
 function setState(s) {
   if (s.drive != null && !drag) state.drive = clamp01(+s.drive);
-  if (s.circuit != null) state.model = Math.max(0, Math.min(3, s.circuit | 0));
+  if (s.circuit != null) {
+    const circuit = Math.max(0, Math.min(3, s.circuit | 0));
+    state.model = circuit === 0 && s.mixer === 'vlz' ? 4 : circuit; // each plugin's Mackie has its own table
+  }
 }
 window.colourbox = setState;
 if (backend) backend.addEventListener('state', setState);

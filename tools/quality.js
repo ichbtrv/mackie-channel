@@ -1,5 +1,5 @@
 // Quality modes against the reference (4x, the 'high' mode): null residual and speed.
-//   node tools/quality.js [config.json]
+//   node tools/quality.js [config.json]   (MIXER=vlz measures the CR1604-VLZ)
 // Each config is { name, opts } passed to MackieChannel. The residual is the
 // difference from the reference, as dB under the reference's RMS and peak.
 const { MackieChannel } = require('../mackie-channel-core.js');
@@ -15,7 +15,7 @@ const configs = process.argv[2] ? JSON.parse(fs.readFileSync(process.argv[2])) :
 ];
 const ref = { name: 'reference 4x', opts: { oversample: 4 } };
 function render(x, sr, drive, opts) {
-  const m = new MackieChannel(sr, Object.assign({ drive }, opts));
+  const m = new MackieChannel(sr, Object.assign({ drive, mixer: process.env.MIXER }, opts));
   const lat = m.info().latencySamples, tail = Math.ceil(lat);
   const xx = new Float64Array(x.length + tail); xx.set(x);
   const y = new Float64Array(xx.length);

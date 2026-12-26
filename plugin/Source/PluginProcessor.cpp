@@ -14,14 +14,14 @@ ColourboxProcessor::ColourboxProcessor()
     circuitParam = apvts.getRawParameterValue ("circuit");
 }
 
-const juce::StringArray ColourboxProcessor::circuitNames { "Mackie 1604-VLZ Pro", "Tube Screamer", "Fuzz Face", "Tweed Champ" };
+const juce::StringArray ColourboxProcessor::circuitNames { mixer == mackie::Mixer::Vlz ? "Mackie CR1604-VLZ" : "Mackie 1604-VLZ Pro", "Tube Screamer", "Fuzz Face", "Tweed Champ" };
 
 namespace
 {
     struct MackieVoice : ColourboxVoice
     {
         mackie::Options o; std::unique_ptr<mackie::MackieChannel> ch;
-        MackieVoice (double rate, int quality, double drive) { o.drive = drive; o.quality = quality; ch = std::make_unique<mackie::MackieChannel> (rate, o); }
+        MackieVoice (double rate, int quality, double drive) { o.mixer = ColourboxProcessor::mixer; o.drive = drive; o.quality = quality; ch = std::make_unique<mackie::MackieChannel> (rate, o); }
         void setDrive (double d) override { o.drive = d; ch->setParams (o); }
         void process (const float* in, float* out, int n) override { ch->process (in, out, n); }
         double latencySamples() const override { return ch->latencySamples(); }
@@ -41,7 +41,8 @@ namespace
 
         AdaptiveMackieVoice (double r, double drive, int maxBlock) : rate (r), other ((size_t) maxBlock)
         {
-            o.drive = drive; o.quality = mackie::Options::High; hi = std::make_unique<mackie::MackieChannel> (r, o);
+            o.mixer = ColourboxProcessor::mixer; o.drive = drive;
+            o.quality = mackie::Options::High; hi = std::make_unique<mackie::MackieChannel> (r, o);
             o.quality = mackie::Options::Normal; norm = std::make_unique<mackie::MackieChannel> (r, o);
         }
         void setDrive (double d) override { o.drive = d; hi->setParams (o); norm->setParams (o); }
@@ -115,12 +116,7 @@ ColourboxProcessor::~ColourboxProcessor()
 
 double ColourboxProcessor::channelGainDb (double drive)
 {
-    // MackieChannel.info() in the JS: gain leg, preamp gain and the line pad
-    const double rg = mackie::trimResistance (drive) + 3.32;
-    const double gd = 1 + 2 * 5110 / rg;
-    const double shunt = 1 / (1 / 1500.0 + 1 / 6810.0);
-    const double pad = shunt / (5620 + shunt);
-    return 20 * std::log10 (pad * gd * 5110 / 10000);
+    return mackie::channelGainDb (drive, mixer);
 }
 
 juce::AudioProcessorValueTreeState::ParameterLayout ColourboxProcessor::createLayout (ColourboxProcessor*)

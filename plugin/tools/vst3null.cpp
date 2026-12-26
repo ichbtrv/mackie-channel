@@ -1,7 +1,7 @@
 // Runs a VST3 like a host would and saves its output, for the null
 // test against the JS model (see nulltest.sh).
 //   vst3null in.f32 out.f32 <sampleRate> <drive> [block=512] [drive2 at-sample]
-// VST3=path/to/Colourbox.vst3 (required) picks the plugin.
+// VST3=path/to/Colourbox VLZ.vst3 (required) picks the plugin.
 // QUALITY=lite|eco|normal|high (default high) sets the Quality choice.
 // CIRCUIT=mackie|ts808|fuzz|tweed (default mackie) sets the Circuit choice.
 // The mono input goes to both channels of a stereo bus; the output is channel 1
@@ -26,7 +26,7 @@ int main (int argc, char** argv)
     juce::AudioPluginFormatManager fm;
     fm.addFormat (new juce::VST3PluginFormat());
     const char* vst3Path = std::getenv ("VST3");
-    if (vst3Path == nullptr) { std::fprintf (stderr, "set VST3 to the path of the Colourbox.vst3 to test\n"); return 1; }
+    if (vst3Path == nullptr) { std::fprintf (stderr, "set VST3 to the path of the .vst3 to test\n"); return 1; }
     const auto path = juce::File::getCurrentWorkingDirectory().getChildFile (juce::String::fromUTF8 (vst3Path)).getFullPathName();
     juce::OwnedArray<juce::PluginDescription> types;
     juce::VST3PluginFormat vst3;

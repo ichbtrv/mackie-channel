@@ -1,15 +1,15 @@
 # mackie-channel
 
-One input channel of a Mackie 1604-VLZ Pro mixer, simulated part by part and used as an overdrive. You turn one **Drive** knob, which is the channel's TRIM pot. There are three more circuits to compare it with: a Tube Screamer, a Fuzz Face and a Tweed Champ preamp.
+One input channel of two Mackie mixers, the 1604-VLZ Pro and the CR1604-VLZ before it, simulated part by part and used as an overdrive. You turn one **Drive** knob, which is the channel's TRIM pot. There are three more circuits to compare it with: a Tube Screamer, a Fuzz Face and a Tweed Champ preamp.
 
 Clipping, asymmetry and recovery come from solving the circuit for every sample, not from a waveshaper.
 
-> This isn't the CR1604-VLZ, an earlier desk with a different preamp. One part of the preamp, the gain leg around the TRIM pot, hasn't been checked against a 1604-VLZ Pro schematic. [How we know which mixer it is, and what is still unchecked](docs/internals/04_circuits.md#which-mixer-this-is).
+> The two mixers differ only in the preamp. One part of the Pro's, the gain leg around the TRIM pot, hasn't been checked against a schematic. [Where the parts come from, and what is still unchecked](docs/internals/04_circuits.md#which-mixers-these-are).
 
 ## Try it
 
-- **In a browser:** [the Mackie channel](https://johnnyhawk02.github.io/mackie-channel/) or [all four circuits](https://johnnyhawk02.github.io/mackie-channel/circuits.html). These demos are hosted by the upstream project, so they can differ from this repo.
-- **In a DAW:** Colourbox, a VST3 plugin for Macs with Apple silicon. Start with the [user guide](docs/user/README.md).
+- **In a browser:** [the Mackie channels](https://johnnyhawk02.github.io/mackie-channel/) or [every circuit](https://johnnyhawk02.github.io/mackie-channel/circuits.html). These demos are hosted by the upstream project, so they can differ from this repo.
+- **In a DAW:** Colourbox VLZ and Colourbox VLZ Pro, two VST3 plugins for Macs with Apple silicon, one per mixer. Start with the [user guide](docs/user/README.md).
 - **From this repo:** serve the folder and open `http://localhost:8000/`.
 
   ```sh
@@ -24,7 +24,7 @@ You need Node. There is nothing to install.
 node tools/render.js samples/19-bass-6a.wav out.wav 0.6
 ```
 
-The last number is Drive, from 0 to 1. This writes a 16-bit mono file at 4x oversampling and replaces `out.wav` if it exists. For the other circuits, see [Scripts](docs/internals/03_scripts.md).
+The last number is Drive, from 0 to 1. This writes a 16-bit mono file at 4x oversampling and replaces `out.wav` if it exists. Set `MIXER=vlz` for the CR1604-VLZ. For the other circuits, see [Scripts](docs/internals/03_scripts.md).
 
 `renders/` has finished examples to listen to.
 
@@ -41,6 +41,7 @@ channel.setParams({ drive: 0.8 });
 ```
 
 - **Set `quality`** to `'high'`, `'normal'`, `'eco'` or `'lite'`. Without it, or a number in `oversample`, the circuit runs with no oversampling and aliases when it clips.
+- **Set `mixer`** to `'vlz'` for the CR1604-VLZ. Without it you get the 1604-VLZ Pro. It can't change once the channel is made.
 - **Allow for the delay.** `channel.info().latencySamples` gives it. It is 15 samples at every quality.
 - **Other options** and their defaults are in `DEFAULTS` in [the core](mackie-channel-core.js): mic or line input, EQ, lo cut, fader and auto level.
 
