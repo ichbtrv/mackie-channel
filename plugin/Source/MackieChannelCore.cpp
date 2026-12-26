@@ -757,8 +757,8 @@ static std::shared_ptr<Netlist> stageC (std::shared_ptr<PV> P)
 static constexpr double RFB = 5110, RG_MIN = 3.32;
 // every table, raw as measured, and the shift the JS adds to it
 struct AutoLevel { double raw[21]; double shift; double db (int k) const { return raw[k] + shift; } };
-static const AutoLevel AUTO_LEVEL { { -15.19, -12.01, -8.83, -5.65, -2.46, 0.72, 3.9, 6.69, 8.62, 9.89, 10.72, 11.27,
-                                      11.67, 12, 12.28, 12.53, 12.75, 12.92, 13.08, 13.21, 13.32 }, 0.23 };
+static const AutoLevel AUTO_LEVEL { { -15.19, -13.54, -11.63, -9.48, -7.14, -4.63, -1.98, 0.78, 3.62, 6.27, 8.23, 9.57,
+                                      10.48, 11.11, 11.55, 11.91, 12.23, 12.53, 12.8, 13.06, 13.32 }, 0.23 };
 static const AutoLevel VLZ_AUTO_LEVEL { { -10.76, -8.03, -5.31, -2.58, 0.14, 2.86, 5.51, 7.6, 9.07, 10.09, 10.81, 11.32,
                                           11.69, 11.99, 12.25, 12.48, 12.69, 12.88, 13.04, 13.19, 13.31 }, 0.24 };
 
@@ -771,10 +771,13 @@ double autoLevelGain (double rot, Mixer mixer)
 }
 
 static constexpr double DRIVE_TICK = 5e-3; // s between stage A rebuilds while Drive glides
-static const double GD_MIN = 1 + 2 * RFB / (10000 + RG_MIN), GD_MAX = 1 + 2 * RFB / RG_MIN;
 
 static double vlzGain (double rg) { return VLZ_RF * (2 / rg + 1 / VLZ_RE); }
 static const double VLZ_GAIN_MIN = vlzGain (5000 + VLZ_RG_MIN), VLZ_GAIN_MAX = vlzGain (VLZ_RG_MIN);
+
+static double cTaper (double rot, double b = 81) { return (jsmath::pow (b, 1 - rot) - 1) / (b - 1); }
+
+static constexpr double TRIM_OHMS = 10000, TRIM_BASE = 1045; // 1604-VLZ Pro R162, "10KZY". ASSUMED: see the JS core
 
 double trimResistance (double rotation, Mixer mixer)
 {
@@ -784,11 +787,8 @@ double trimResistance (double rotation, Mixer mixer)
         const double g = jsmath::exp (jsmath::log (VLZ_GAIN_MIN) + r * (jsmath::log (VLZ_GAIN_MAX) - jsmath::log (VLZ_GAIN_MIN)));
         return std::max (0.0, 2 / (g / VLZ_RF - 1 / VLZ_RE) - VLZ_RG_MIN);
     }
-    const double gd = jsmath::exp (jsmath::log (GD_MIN) + r * (jsmath::log (GD_MAX) - jsmath::log (GD_MIN)));
-    return std::max (0.0, 2 * RFB / (gd - 1) - RG_MIN);
+    return TRIM_OHMS * cTaper (r, TRIM_BASE);
 }
-
-static double cTaper (double rot) { const double b = 81; return (jsmath::pow (b, 1 - rot) - 1) / (b - 1); }
 
 // ============================================================================
 // Oversampler

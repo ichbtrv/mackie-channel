@@ -713,17 +713,14 @@
   // ===========================================================================
   // Controls that are not on the schematic
   // ===========================================================================
-  // TRIM R162 is a 10K special-taper part ("10KZY") whose curve is not in the
-  // manual. Choice: the taper that makes the printed gain scale even, i.e.
-  // preamp gain linear in dB with rotation from the pot's 10K end to its 0R end.
   const RFB = 5110, RG_MIN = 3.32;
   // Auto level: channel loudness against Drive, K-weighted (BS.1770), averaged
   // over the four bundled bass samples, line input, 0 dBFS = +18 dBu, in dB at
   // Drive 0, 0.05 ... 1 (tools/autolevel.js). Shifted by +0.23 dB so Drive 0 is
   // exactly unity at 1 kHz (-14.96 dB small-signal gain); the measured value
   // there was 0.23 dB lower because of the coupling caps' low-end roll-off.
-  const AUTO_LEVEL_DB = [-15.19, -12.01, -8.83, -5.65, -2.46, 0.72, 3.9, 6.69, 8.62, 9.89, 10.72, 11.27,
-    11.67, 12, 12.28, 12.53, 12.75, 12.92, 13.08, 13.21, 13.32].map((v) => v + 0.23);
+  const AUTO_LEVEL_DB = [-15.19, -13.54, -11.63, -9.48, -7.14, -4.63, -1.98, 0.78, 3.62, 6.27, 8.23, 9.57,
+    10.48, 11.11, 11.55, 11.91, 12.23, 12.53, 12.8, 13.06, 13.32].map((v) => v + 0.23);
   // The same for the CR1604-VLZ (MIXER=vlz node tools/autolevel.js), shifted by +0.24 dB
   // to its small-signal gain at Drive 0 and 1 kHz, -10.52 dB.
   const VLZ_AUTO_LEVEL_DB = [-10.76, -8.03, -5.31, -2.58, 0.14, 2.86, 5.51, 7.6, 9.07, 10.09, 10.81, 11.32,
@@ -734,24 +731,26 @@
     return Math.pow(10, -(T[i] + t * (T[i + 1] - T[i])) / 20);
   }
   const DRIVE_TICK = 5e-3; // s between stage A rebuilds while Drive glides
-  const GD_MIN = 1 + 2 * RFB / (10000 + RG_MIN), GD_MAX = 1 + 2 * RFB / RG_MIN;
-  // CR1604-VLZ: R162 is a 5K special-taper part ("5KZY"), curve not in the manual either.
-  // ASSUMED: the same choice, gain linear in dB with rotation.
+  // CR1604-VLZ: R162 is a 5K special-taper part ("5KZY"), curve not in the manual.
+  // ASSUMED: gain linear in dB with rotation.
   const VLZ_RF = 3920, VLZ_RE = 2490, VLZ_RG_MIN = 4.7; // R109 = R145, R106 = R107, R108
   const vlzGain = (rg) => VLZ_RF * (2 / rg + 1 / VLZ_RE);
   const VLZ_GAIN_MIN = vlzGain(5000 + VLZ_RG_MIN), VLZ_GAIN_MAX = vlzGain(VLZ_RG_MIN);
+  // 1604-VLZ Pro: R162 is a 10K special-taper part ("10KZY"), curve not published. ASSUMED:
+  // reverse log with 3% of the track left at mid rotation, from the panel markings in the
+  // owner's manual (pages 11 and 50): "U" at 10:00 and "-10dBV" at 12:00.
+  const TRIM_OHMS = 10000, TRIM_BASE = 1045;
   function trimResistance(rotation, mixer = 'vlzpro') {
     const r = Math.min(1, Math.max(0, rotation));
     if (mixer === 'vlz') {
       const g = Math.exp(Math.log(VLZ_GAIN_MIN) + r * (Math.log(VLZ_GAIN_MAX) - Math.log(VLZ_GAIN_MIN)));
       return Math.max(0, 2 / (g / VLZ_RF - 1 / VLZ_RE) - VLZ_RG_MIN);
     }
-    const gd = Math.exp(Math.log(GD_MIN) + r * (Math.log(GD_MAX) - Math.log(GD_MIN)));
-    return Math.max(0, 2 * RFB / (gd - 1) - RG_MIN);
+    return TRIM_OHMS * cTaper(r, TRIM_BASE);
   }
   // FREQ R121 is a 500K dual "C" (reverse log) taper. Standard C law: 10% of
-  // the resistance at mid rotation, measured from the clockwise end.
-  function cTaper(rot) { const b = 81; return (Math.pow(b, 1 - rot) - 1) / (b - 1); }
+  // the resistance at mid rotation, measured from the clockwise end. A larger b leaves less.
+  function cTaper(rot, b = 81) { return (Math.pow(b, 1 - rot) - 1) / (b - 1); }
 
   // ===========================================================================
   // Oversampler (linear-phase polyphase FIR)
@@ -897,8 +896,7 @@
       const p = this.p, P = this.P;
       P.trimOhms = trimResistance(this.driveNow, this.mixer);
       // Drive slew: two one-poles in series (tau/2 each) on the rotation, so the
-      // glide starts and ends gently. The taper is dB-linear, so the gain glides
-      // evenly in dB. The trim is exact every sample through the variable-
+      // glide starts and ends gently. The trim is exact every sample through the variable-
       // resistor port; stage A's matrices are rebuilt every DRIVE_TICK.
       const tau = Math.max(0, p.driveSlewMs) / 1000;
       this.slewA = tau > 0 ? 1 - Math.exp(-2 * this.T / tau) : 1;

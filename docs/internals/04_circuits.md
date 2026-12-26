@@ -77,12 +77,27 @@ At full Drive the parts on the schematic give about 4 dB more than the owner's m
 - **What it could be:** about 1.9 Ω more in the gain leg, from the pot, C1, L1 and the connectors, or a cautious round number in the manual. No document we have says which.
 - **Decision:** keep the parts as drawn. Adding 1.9 Ω without a source would only be scaling the output to reach 45 dB. Measuring a real desk at full TRIM would settle it.
 
+### The Pro's TRIM curve
+
+The schematic calls the pot "10KZY", and we found no published curve for that code. The evidence is the 1604-VLZ Pro owner's manual (part 820-034-01):
+
+| Marking | Position | Line gain there | Weight |
+| --- | --- | --- | --- |
+| "U" | 10:00 in the text on page 11, and 50° left of 12:00 in the panel drawings on pages 11 and 50. That is 0.30 to 0.34 of the turn | 0 dB | Strong: page 11 calls it unity gain |
+| "-10dBV" | Centred on 12:00 | 8 to 12 dB, inferred | Weak: it is the level of the source, not a gain. The range is what lifts −10 dBV to 0 dBu, Mackie's 0 VU on page 25, or to +4 dBu |
+
+- **Decision:** the usual reverse log law, with 3% of the track left at the middle. It reaches 0 dB at 0.33 of the turn and 10.1 dB at the middle.
+- **How tight it is:** "U" allows about 2.2% to 3.4% at the middle, and "-10dBV" 2.4% to 3.9%.
+- **What it rules out:** the standard 10% taper reaches 0 dB only at 0.49. Gain that rises evenly in dB reaches it at 0.23.
+- **Least certain part:** the last tenth of the turn, where the gain rises 12 dB. The manual marks nothing between 12:00 and full.
+
 ### Assumed values
 
 | Item | Value | Why |
 | --- | --- | --- |
 | 0 dBFS | +18 dBu at the jack (EBU R68) | The model works in volts, so a digital level needs a voltage |
-| TRIM taper | Gain changes evenly in dB as the pot turns | The manuals list "10KZY" and, for the CR1604-VLZ, "5KZY", and give no curve |
+| TRIM taper, Pro | Reverse log, 3% at the middle | Fits the owner's manual's panel. See [The Pro's TRIM curve](#the-pros-trim-curve) |
+| TRIM taper, CR1604-VLZ | Gain changes evenly in dB as the pot turns | The manual lists "5KZY" and gives no curve. The Pro's evidence isn't evidence for this pot |
 | FREQ pot taper | Reverse log, 10% at the middle | The standard C taper |
 | 2SA1084 Is, Br, Vaf | 1e-13 A, 4, 100 V | No published SPICE model. Changing Is tenfold either way, Vaf to 50 V or Br to 1 moved gain and harmonics by less than 0.1 dB at 100 Hz on the Pro. On the CR1604-VLZ, Vaf at 50 V raises the second harmonic by 3 dB below clipping, where it is 45 dB down, and by 0.15 dB once it clips |
 | Op-amp output resistance | 50 Ω | Typical for these parts; not in their datasheets |
@@ -137,4 +152,4 @@ If the gain is wrong between the ends of the trim, suspect the taper first: `tri
 - **Auto level** lowers the output as Drive goes up, so you hear the tone change and not just the volume. Each circuit has a measured table: the K-weighted loudness (BS.1770) of the four bass samples at 21 Drive settings.
 - **It only holds for what it was measured on:** the line input, at the calibration above. `autoLevel: false` turns it off.
 - **Either Mackie at Drive 0** is at unity at 1 kHz, and 0.4 dB down at 20 Hz from the coupling capacitors and EQ.
-- **Drive slew** smooths a Drive change over 30 ms. In `node tools/slew.js`, a jump clicks 3 to 5 dB below the signal's peak without it, and at least 76 dB below with it.
+- **Drive slew** smooths a Drive change over 30 ms. In `node tools/slew.js`, a jump without it clicks at anything from 7 dB below the signal's peak to level with it. With it, every click is at least 69 dB below.

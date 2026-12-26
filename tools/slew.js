@@ -28,7 +28,7 @@ function run(slewMs, from, to, os = 1) {
   for (let i = 0; i < N; i++) p = Math.max(p, Math.abs(y[i]));
   return { click: 20 * Math.log10(e / p), rt, done: m.driveNow === to };
 }
-for (const [a, b] of [[0.2, 0.7], [0.7, 0.2], [0, 0.7]]) for (const ms of [0, 3, 10, 30]) {
+for (const [a, b] of [[0.2, 0.7], [0.7, 0.2], [0, 0.7], [1, 0]]) for (const ms of [0, 3, 10, 30]) {
   const r = run(ms, a, b);
   console.log(`drive ${a} -> ${b}, slew ${String(ms).padStart(3)} ms: click ${r.click.toFixed(1).padStart(6)} dB re signal peak, ${r.rt.toFixed(2)}x RT, reached target ${r.done}`);
 }
