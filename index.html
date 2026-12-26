@@ -418,18 +418,18 @@ select { font: 13px var(--f-body); background: var(--card); color: var(--ink); b
     });
     drawTicks(); renderKnob();
   }
+  const CLIP_AT = 0.97; // of an op-amp's swing
   function updateMeters() {
     const now = performance.now(), decay = Math.exp(-(now - lastT) / 400); lastT = now;
     const p = latestPeaks || {}; latestPeaks = null; let anyClip = false, anySignal = false;
-    stages.forEach(([k, , , r]) => {
-      const lim0 = Math.min(r.pos, -r.neg);
-      if ((p[k] || 0) > r.knee * lim0) olUntil = now + 350;   // OL latches like the panel LED
+    stages.forEach(([k, , , lim]) => {
+      if ((p[k] || 0) > CLIP_AT * lim) olUntil = now + 350;   // OL latches like the panel LED
       held[k] = Math.max(p[k] || 0, held[k] * decay);
-      const lim = Math.min(r.pos, -r.neg), db = 20 * Math.log10(Math.max(held[k], 1e-6) / lim);
+      const db = 20 * Math.log10(Math.max(held[k], 1e-6) / lim);
       const row = $('m-' + k), bar = row.querySelector('i'), fr = Math.max(0, Math.min(1, (db + 30) / 30));
       const full = row.querySelector('.bar').clientWidth;
       bar.style.width = (fr * 100) + '%'; bar.style.setProperty('--full', full + 'px');
-      const clip = held[k] > r.knee * lim * 0.97; row.classList.toggle('clip', clip); anySignal ||= db > -40;
+      const clip = held[k] > CLIP_AT * lim * 0.97; row.classList.toggle('clip', clip); anySignal ||= db > -40;
       row.querySelector('.val').textContent = held[k] < 0.01 ? '–' : held[k].toFixed(1) + ' V';
     });
     $('ol-led').className = 'led' + (now < olUntil && playing ? ' on-hot' : anySignal && playing ? ' on-ok' : '');
