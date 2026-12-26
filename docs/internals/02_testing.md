@@ -4,7 +4,7 @@ description: What to test, how to prove a fix, and which commands to run.
 
 # Testing
 
-There is no test runner, linter or typechecker, and CI runs no tests. The checks are scripts that print measurements. **Apart from `taps.js`, they exit 0 whatever the numbers say**, so read the output and compare it with a run from before your change.
+There is no test runner, linter or typechecker, and CI runs no tests. The checks are scripts that print measurements. **Apart from `taps.js`, they exit 0 whatever the numbers say** (`render-hash.js` fails only on a missing sample, an error in a core, or NaN or Infinity in the output), so read the output and compare it with a run from before your change.
 
 ## Commands
 
@@ -16,6 +16,7 @@ There is no test runner, linter or typechecker, and CI runs no tests. The checks
 | `node tools/slew.js` | Clicks when Drive jumps |
 | `node tools/quality.js` | Each Quality preset against the 4x reference, and its speed |
 | `node tools/colour-thd.js` | Gain and harmonics of the colour circuits |
+| `node tools/render-hash.js` | One hash of the raw output per circuit, Quality and Drive. For a change that must not alter the sound. See [Render hashes](#render-hashes) |
 | `node tools/taps.js` | The oversampling filter taps are the same in both JS cores and the C++. Exits 1 if they aren't |
 | `plugin/tools/nulltest.sh` | The VST3 in `plugin/build` against the JS cores. Needs a [plugin build](../../plugin/README.md#build) first |
 
@@ -23,8 +24,19 @@ There is no test runner, linter or typechecker, and CI runs no tests. The checks
 
 - **A change to a JS core:** the scripts above for that core, before and after. Then port it to the C++ twin and run the null test.
 - **A change to the C++ only:** the null test. Every line should read `residual peak -inf` and `identical 100.00%`, apart from the known differences in the [plugin README](../../plugin/README.md#null-test).
-- **A change meant only for speed:** the output must stay the same. Compare renders from before and after, not just the measurements.
+- **A change meant only for speed:** the output must stay the same. Compare the [render hashes](#render-hashes) from before and after, not just the measurements.
 - **A page change:** open it in a browser and play a sample. Nothing automated covers the pages.
+
+## Render hashes
+
+Save the output of `node tools/render-hash.js` before a refactor, run it again after, and `diff` the two. It takes a minute or two. Use the same machine and Node version for both, and never commit the hashes: math functions differ between JavaScript engines.
+
+A match doesn't cover:
+
+- anything after the first 0.3 seconds of each sample, or other sample rates
+- controls other than Quality and Drive: mic input, lo cut, EQ, fader, output level, auto level off, and changing circuit mid-stream
+- the solver's sub-step fallback, which none of these renders reach
+- the browser worklet and the C++
 
 ## Proving a fix
 
