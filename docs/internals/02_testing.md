@@ -4,7 +4,7 @@ description: What to test, how to prove a fix, and which commands to run.
 
 # Testing
 
-There is no test runner, linter or typechecker, and CI runs no tests. The checks are scripts that print measurements. **They exit 0 whatever the numbers say**, so read the output and compare it with a run from before your change.
+There is no test runner, linter or typechecker, and CI runs no tests. The checks are scripts that print measurements. **Apart from `taps.js`, they exit 0 whatever the numbers say**, so read the output and compare it with a run from before your change.
 
 ## Commands
 
@@ -16,7 +16,8 @@ There is no test runner, linter or typechecker, and CI runs no tests. The checks
 | `node tools/slew.js` | Clicks when Drive jumps |
 | `node tools/quality.js` | Each Quality preset against the 4x reference, and its speed |
 | `node tools/colour-thd.js` | Gain and harmonics of the colour circuits |
-| `plugin/tools/nulltest.sh` | The installed VST3 against the JS cores. Needs a [plugin build](../../plugin/README.md#build) first |
+| `node tools/taps.js` | The oversampling filter taps are the same in both JS cores and the C++. Exits 1 if they aren't |
+| `plugin/tools/nulltest.sh` | The VST3 in `plugin/build` against the JS cores. Needs a [plugin build](../../plugin/README.md#build) first |
 
 ## What to test
 

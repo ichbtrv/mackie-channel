@@ -11,6 +11,7 @@ export VST3="$here/../build/Colourbox_artefacts/Release/VST3/Colourbox.vst3"
 for built in "$host" "$VST3"; do
   [ -e "$built" ] || { echo "missing $built: build Colourbox_VST3 and vst3null first (plugin/README.md)" >&2; exit 1; }
 done
+node "$repo/tools/taps.js"
 tmp=${TMPDIR:-/tmp}/vlz-null; mkdir -p "$tmp"
 for wav in "$repo"/samples/*.wav; do
   name=$(basename "$wav" .wav)

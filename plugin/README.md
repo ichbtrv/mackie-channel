@@ -48,9 +48,7 @@ It renders each bass sample through both, for every circuit, at several Quality 
 | --- | --- |
 | Linux x86-64 | The Mackie matched exactly in every case. So did the colour circuits at 4x with Drive still |
 | Linux x86-64, Tube Screamer with Drive moving | 85 samples differ, by −144.5 dBFS at most. Cause not found |
-| Apple M3, Node 26.15.1, C++ core on its own | High and Lite match exactly. Normal and Eco differ in almost every render, by −109.6 dBFS at worst. Tracked in [#5](https://github.com/ichbtrv/mackie-channel/issues/5) |
-
-The installed plugin hasn't been through the null test on an M3.
+| Apple M3, Node 26.15.1 | Everything the script runs matches exactly |
 
 To find where a port goes wrong, use `tools/corerender.cpp`. It runs the C++ core without JUCE. Compare it with `tools/jsrender.js`, and set `CIRCUIT=ts808`, `fuzz` or `tweed` on both for a colour circuit.
 
@@ -68,6 +66,6 @@ To find where a port goes wrong, use `tools/corerender.cpp`. It runs the C++ cor
 ## Constraints & traps
 
 - **Don't change the codes or parameter ids,** or saved sets lose their settings. They are plugin code `Vlzd`, manufacturer `Jhny`, bundle id `com.johnny.vlzchanneldrive`, and the parameters `drive`, `quality` and `circuit`.
-- **Rounding has to match V8.** `Source/JsMath.cpp` computes `exp`, `log`, `log1p` and `pow` as Node and Chrome do, because the Mac's own versions can differ in the last bit. The cores are built with `-ffp-contract=off`. `JsMath.cpp` turns contraction back on, as V8's build does.
+- **Rounding has to match V8.** `Source/JsMath.cpp` computes `exp`, `log`, `log1p` and `pow` as Node 26.15.1 does, because the Mac's own versions can differ in the last bit. The cores are built with `-ffp-contract=off`. `JsMath.cpp` turns contraction back on, as V8's build does. Newer engines can round differently: Chrome 159 already does, and one Mackie render at High differed from Node's by −150.5 dBFS at most. A Node update could break the null test the same way.
 - **`web/graphics.html` is generated.** Edit the files in `web/src/`, then run `python3 plugin/web/src/make-graphics.py`.
 - **The picture can fail silently.** Set `COLOURBOX_READY_FILE` to a path, and the editor writes that file once the picture is drawn.
