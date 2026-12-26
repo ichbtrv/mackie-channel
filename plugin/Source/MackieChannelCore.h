@@ -16,6 +16,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <tuple>
 #include <unordered_map>
 #include <vector>
 
@@ -86,6 +87,8 @@ public:
     void updateRV();
     // take another circuit's physical state (same netlist, any time step): cap voltages, inductor currents, port voltages
     void takeState (const Circuit& o) { importState (o.vr.data(), o.physI.data(), o.v.data()); uPrev = o.uPrev; }
+    // Become an exact copy of a circuit built from the same netlist code at the same time step: the next steps match bit for bit
+    void copyStateFrom (const Circuit& o);
     int outIndex (const std::string& name) const;
     void setTol (double t) { tol = t; if (fine) fine->setTol (t); } // Newton: converged when |dx|^2 < tol per port
 
@@ -101,6 +104,12 @@ private:
     struct Sparse { std::vector<int> ptr, col; std::vector<double> val; int rows = 0; };
     static void sparseRows (Sparse& S, int rows, std::initializer_list<std::pair<const double*, int>> blocks);
     static void sparseMul (const Sparse& S, const double* z, double* out);
+
+    template <typename Self> static auto live (Self& s)
+    {
+        return std::tie (s.J, s.v, s.y, s.vr, s.physI, s.uPrev, s.factored, s.jac, s.perm, s.invPiv,
+                         s.T, s.reac, s.RVg, s.K, s.sP, s.sR, s.sO, s.fineDirty);
+    }
 
     void evalDevices();
     double residual (double* f);
@@ -153,9 +162,11 @@ public:
     double latency() const { return factor == 1 ? 0.0 : (double) (tpp - 1); }
     // the input history is at the base rate, so it carries over between factors
     void takeInputHistory (const Oversampler& o) { if (o.upBuf.size() == upBuf.size()) { upBuf = o.upBuf; upPos = o.upPos; } }
+    void copyStateFrom (const Oversampler& o);
     int factor, tpp, taps;
     std::vector<double> h;
 private:
+    template <typename Self> static auto live (Self& s) { return std::tie (s.upBuf, s.downBuf, s.upPos, s.downPos); }
     std::vector<double> upBuf, downBuf, outBuf;
     int upPos = 0, downPos = 0;
 };
@@ -197,10 +208,18 @@ public:
     // Continue from another channel's circuit state (the same settings at another Quality),
     // so a crossfade between the two has no thump. No allocation: safe on the audio thread.
     void takeStateFrom (const MackieChannel& o);
+    // Become an exact copy of a channel built with the same options and sample rate, settings included:
+    // the same input then gives the same output, bit for bit. No allocation: safe on the audio thread.
+    void copyStateFrom (const MackieChannel& o);
     double driveNow = 0;
 
 private:
     struct CircuitValues { double trimOhms = 0; bool mic = false, loCut = false; double hi = 0, low = 0, mid = 0, freqOhms = 0, faderRatio = 0; };
+    template <typename Self> static auto live (Self& s)
+    {
+        return std::tie (s.p, s.driveNow, s.driveMid, s.slewCount, s.slewTick, s.slewA, s.inGain, s.outGainBase, s.outGain,
+                         s.vc, s.uA, s.uB, s.uC, s.changedA, s.changedB, s.changedC, s.pending);
+    }
     void derive();
     void build (bool fresh);
     void processLite (const float* input, float* output, int n);

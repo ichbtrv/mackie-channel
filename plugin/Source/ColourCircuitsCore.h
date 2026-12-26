@@ -33,11 +33,17 @@ public:
     void setParams (const Settings& s); // drive, slew, output and auto level (not model or oversample)
     void process (const float* input, float* output, int n);
     double latencySamples() const { return ovs.latency(); }
+    // As MackieChannel::copyStateFrom
+    void copyStateFrom (const ColourCircuit& o);
     double driveNow = 0;
 
     struct Values { double drive = 0, fuzz = 0, gvol = 0, vol = 0; };
 
 private:
+    template <typename Self> static auto live (Self& s)
+    {
+        return std::tie (s.p, s.driveNow, s.driveMid, s.slewCount, s.slewTick, s.slewA, s.inGain, s.outGainBase, s.outGain, s.L, s.dc);
+    }
     void derive();
     void liteDrive();
     void processLite (const float* input, float* output, int n);
