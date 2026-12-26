@@ -39,8 +39,8 @@ The plugin runs these at 4x in High, and at 2x in both Normal and Eco. Lite is a
 ## Constraints & traps
 
 - **Every setting has the same 15-sample delay.** Switching never moves a track, so keep it that way.
-- **The default depends on the surface.** The plugin starts at High and `index.html` at Normal. The core uses no oversampling unless you ask for it.
-- **`circuits.html` doesn't ask for it.** Every circuit on that page runs at 1x and aliases more than in the plugin, so don't judge the plugin's sound there. Tracked in [#11](https://github.com/ichbtrv/mackie-channel/issues/11).
+- **The default depends on the surface.** The plugin starts at High and `index.html` at Normal. `circuits.html` has no Quality control and always runs at Normal. The core uses no oversampling unless you ask for it.
+- **The Mackie at Normal can drop out in a browser.** The CPU table above is for the C++ core, and the JS costs more. On a busy M3, Chrome kept up at Drive 0.3 but not from 0.6 up, on both pages. Eco kept up at every Drive. To check, read `playbackStats` on the page's `AudioContext`; a Node render that is faster than real time doesn't prove it.
 
 ## Tried and dropped
 
