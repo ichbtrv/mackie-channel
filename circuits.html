@@ -269,7 +269,7 @@ select { font: 13px var(--f-body); background: var(--card); color: var(--ink); b
   let ctx = null, node = null, port = null, sp = null, src = null, buffer = null, playing = false, anIn, anOut;
   const status = (t) => { $('status').textContent = t; };
   function makeModel(fs, model, drive) {
-    return model === 'mackie' ? new MC.MackieChannel(fs, { drive, quality: 'normal' }) : new CC.ColourCircuit(fs, { model, drive, oversample: 2 });
+    return model === 'mackie' ? new MC.MackieChannel(fs, { drive, quality: 'eco' }) : new CC.ColourCircuit(fs, { model, drive, oversample: 2 });
   }
   function push() {
     const msg = { model: state.model, drive: state.drive, bypass: state.bypass };

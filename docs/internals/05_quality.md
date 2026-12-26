@@ -39,8 +39,8 @@ The plugin runs these at 4x in High, and at 2x in both Normal and Eco. Lite is a
 ## Constraints & traps
 
 - **Every setting has the same 15-sample delay.** Switching never moves a track, so keep it that way.
-- **The default depends on the surface.** The plugin starts at High and `index.html` at Normal. `circuits.html` has no Quality control and always runs at Normal. The core uses no oversampling unless you ask for it.
-- **The Mackie at Normal can drop out in a browser.** The CPU table above is for the C++ core, and the JS costs more. On a busy M3, Chrome kept up at Drive 0.3 but not from 0.6 up, on both pages. Eco kept up at every Drive. To check, read `playbackStats` on the page's `AudioContext`; a Node render that is faster than real time doesn't prove it.
+- **The default depends on the surface.** The plugin starts at High and `index.html` at Normal. `circuits.html` has no Quality control and always runs at Eco, which is 2x for every circuit. The core uses no oversampling unless you ask for it.
+- **The Mackie at Normal can drop out in a browser.** The CPU table above is for the C++ core, and the JS costs more. On a busy M3, Chrome kept up at Drive 0.3 but not from 0.6 up. Eco kept up at every Drive, so `circuits.html` uses it; `index.html` starts at Normal. To check, read `playbackStats` on the page's `AudioContext`; a Node render that is faster than real time doesn't prove it.
 
 ## Tried and dropped
 
