@@ -10,8 +10,8 @@ There is no test runner, linter or typechecker, and CI runs no tests. The checks
 
 | Command | Use it for |
 | --- | --- |
-| `node tools/unit.js` | The solver on tiny circuits: an inverting amp and a PNP bias point |
-| `node tools/test.js` | Mackie gain against theory, and distortion, at several Drive settings |
+| `node tools/unit.js` | The solver on tiny circuits: an inverting amp and a PNP bias point. The PNP reads 0.76 V, although the script says to expect about 0.65 |
+| `node tools/test.js` | Mackie gain against theory, and distortion, at several Drive settings. Gain falls short of theory where the signal clips |
 | `node tools/eq.js` | EQ and lo cut frequency response |
 | `node tools/slew.js` | Clicks when Drive jumps |
 | `node tools/quality.js` | Each Quality preset against the 4x reference, and its speed |
@@ -21,7 +21,7 @@ There is no test runner, linter or typechecker, and CI runs no tests. The checks
 ## What to test
 
 - **A change to a JS core:** the scripts above for that core, before and after. Then port it to the C++ twin and run the null test.
-- **A change to the C++ only:** the null test. Every line should read `residual peak -inf` and `identical 100.00%`, apart from the exceptions in the [plugin README](../../plugin/README.md#null-test).
+- **A change to the C++ only:** the null test. Every line should read `residual peak -inf` and `identical 100.00%`, apart from the known differences in the [plugin README](../../plugin/README.md#null-test).
 - **A change meant only for speed:** the output must stay the same. Compare renders from before and after, not just the measurements.
 - **A page change:** open it in a browser and play a sample. Nothing automated covers the pages.
 

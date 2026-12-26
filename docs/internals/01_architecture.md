@@ -8,7 +8,7 @@ Two JavaScript circuit-simulation cores with no dependencies. Two web pages, a s
 
 ## Overview
 
-A core describes each circuit as a netlist of real parts and solves it for every oversampled sample. How the solver works, what is modelled and what is left out are in the [README](../../README.md) and the header of each core.
+A core describes each circuit as a netlist of real parts and solves it for every oversampled sample. How the solver works, what is modelled and what is left out are in [Circuits](./04_circuits.md) and the header of each core.
 
 ```mermaid
 flowchart LR
@@ -54,12 +54,12 @@ In the browser this runs in an AudioWorklet, with a ScriptProcessor on the main 
 ## Key decisions
 
 - **Circuits are solved, not shaped.** Clipping, asymmetry and recovery come from the parts. Lite is the one deliberate exception.
-- **The C++ is a port that nulls bit for bit.** That makes any difference a bug, not a matter of taste. It rules out tidying the arithmetic on one side only.
+- **The C++ port is meant to match the JS bit for bit.** That makes any difference a bug, not a matter of taste. It rules out tidying the arithmetic on one side only. Normal and Eco don't match on Apple silicon yet: [#5](https://github.com/ichbtrv/mackie-channel/issues/5).
 - **The colour circuits carry their own copy of the JS solver.** This keeps work on them from touching the Mackie core and its bit-exact port. In C++ they share the Mackie's solver, which has the triode added.
 - **Every Quality setting has the same latency.** Switching never moves a track in a DAW.
 - **High steps down to Normal only when live.** An offline bounce always runs High.
 
-Optimisations that were tried and dropped, with the reasons, are in the README under [Quality settings](../../README.md#quality-settings). Read them before you tune the solver.
+Before you tune the solver, read what was [tried and dropped](./05_quality.md#tried-and-dropped).
 
 ## Constraints & traps
 
@@ -71,5 +71,7 @@ Optimisations that were tried and dropped, with the reasons, are in the README u
 
 ## Related
 
+- [Circuits](./04_circuits.md)
+- [Quality settings](./05_quality.md)
 - [Glossary](./00_glossary.md)
 - [Testing](./02_testing.md)

@@ -28,7 +28,7 @@ python3 -m http.server 8000
 | Mackie channel | `http://localhost:8000/` |
 | Colour circuits | `http://localhost:8000/circuits.html` |
 
-Any port works. To build the plugin, follow the [plugin README](../../plugin/README.md#build). The build also **installs** it to `~/Library/Audio/Plug-Ins/VST3/Johnny Hawk/`, over the copy your DAW loads.
+Any port works. To build the plugin, follow the [plugin README](../../plugin/README.md#build). The build also **installs** it to `~/Library/Audio/Plug-Ins/VST3/Johnny Hawk/`, replacing any `Colourbox.vst3` there. Read the [warning](../../plugin/README.md#build) first if you have VLZ Channel Drive installed.
 
 ## Sample audio
 

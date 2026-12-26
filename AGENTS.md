@@ -1,6 +1,6 @@
 # mackie-channel
 
-A circuit simulation of one input channel of a Mackie CR1604-VLZ, used as an overdrive. The interface is one **Drive** knob, which is the channel's TRIM pot. Everything was read from the CR1604-VLZ service manual: pod board 219 (mic/line preamp) and main board 220 (EQ, fader).
+A circuit simulation of one input channel of a Mackie 1604-VLZ Pro, used as an overdrive. The interface is one **Drive** knob, which is the channel's TRIM pot. The code and pages still say CR1604-VLZ, which is [a different mixer](./docs/internals/04_circuits.md#which-mixer-this-is).
 
 What it is, who it's for, and the principles behind it: [`docs/PROJECT.md`](./docs/PROJECT.md).
 
@@ -182,6 +182,8 @@ Read the matching doc before changing code in that area.
 | Architecture      | [`01_architecture.md`](./docs/internals/01_architecture.md)     |
 | Testing           | [`02_testing.md`](./docs/internals/02_testing.md)               |
 | Scripts           | [`03_scripts.md`](./docs/internals/03_scripts.md)               |
+| Circuits          | [`04_circuits.md`](./docs/internals/04_circuits.md)             |
+| Quality settings  | [`05_quality.md`](./docs/internals/05_quality.md)               |
 | Local development | [`00_development.md`](./docs/operations/00_development.md)      |
 
 ## Code comments
