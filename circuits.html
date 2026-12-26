@@ -269,7 +269,7 @@ select { font: 13px var(--f-body); background: var(--card); color: var(--ink); b
   let ctx = null, node = null, port = null, sp = null, src = null, buffer = null, playing = false, anIn, anOut;
   const status = (t) => { $('status').textContent = t; };
   function makeModel(fs, model, drive) {
-    return model === 'mackie' ? new MC.MackieChannel(fs, { drive }) : new CC.ColourCircuit(fs, { model, drive });
+    return model === 'mackie' ? new MC.MackieChannel(fs, { drive, quality: 'eco' }) : new CC.ColourCircuit(fs, { model, drive, oversample: 2 });
   }
   function push() {
     const msg = { model: state.model, drive: state.drive, bypass: state.bypass };
@@ -278,6 +278,7 @@ select { font: 13px var(--f-body); background: var(--card); color: var(--ink); b
   }
   const workletSource = () => `
     const MC = (${MC.factory.toString()})(), CC = (${CC.factory.toString()})();
+    ${makeModel.toString()}
     class ColourProcessor extends AudioWorkletProcessor {
       constructor() { super(); this.ch = null; this.model = null; this.drive = 0; this.bypass = false;
         this.port.onmessage = (e) => { const d = e.data; this.bypass = d.bypass; this.drive = d.drive;
@@ -289,7 +290,7 @@ select { font: 13px var(--f-body); background: var(--card); color: var(--ink); b
         const x = this.x; x.fill(0);
         for (const c of inp) for (let i = 0; i < n; i++) x[i] += c[i] / inp.length;
         if (!this.model) { for (const o of out) o.set(x); return true; }
-        if (!this.ch) this.ch = this.model === 'mackie' ? new MC.MackieChannel(sampleRate, { drive: this.drive }) : new CC.ColourCircuit(sampleRate, { model: this.model, drive: this.drive });
+        if (!this.ch) this.ch = makeModel(sampleRate, this.model, this.drive);
         this.ch.process(x, this.y);
         const y = this.bypass ? x : this.y;
         for (const o of out) o.set(y);
@@ -356,6 +357,7 @@ select { font: 13px var(--f-body); background: var(--card); color: var(--ink); b
 
   /* ---------------- scope ---------------- */
   const cv = $('scope'), g = cv.getContext('2d'), bufIn = new Float32Array(4096), bufOut = new Float32Array(4096);
+  const WET_DELAY = new MC.Oversampler(2).latency;
   function cssVar(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
   function drawScope() {
     const W = cv.width, H = cv.height; g.fillStyle = cssVar('--scope-bg'); g.fillRect(0, 0, W, H);
@@ -364,10 +366,11 @@ select { font: 13px var(--f-body); background: var(--card); color: var(--ink); b
     for (let i = 1; i < 4; i++) { g.beginPath(); g.moveTo(0, i * H / 4); g.lineTo(W, i * H / 4); g.stroke(); }
     if (!anIn) return;
     anIn.getFloatTimeDomainData(bufIn); anOut.getFloatTimeDomainData(bufOut);
-    let t = 0; for (let i = 1; i < 2048; i++) if (bufOut[i - 1] < 0 && bufOut[i] >= 0) { t = i; break; }
-    const N = 2048, plot = (b, col, w) => { g.strokeStyle = col; g.lineWidth = w; g.beginPath();
-      for (let i = 0; i < N; i++) { const x = i / N * W, y = H / 2 - b[t + i] * H * 0.46; i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); };
-    plot(bufIn, cssVar('--scope-dry'), 2); plot(bufOut, cssVar('--scope-wet'), 3);
+    const lag = state.bypass ? 0 : WET_DELAY;
+    let t = lag; for (let i = lag + 1; i < 2048; i++) if (bufOut[i - 1] < 0 && bufOut[i] >= 0) { t = i; break; }
+    const N = 2048, plot = (b, from, col, w) => { g.strokeStyle = col; g.lineWidth = w; g.beginPath();
+      for (let i = 0; i < N; i++) { const x = i / N * W, y = H / 2 - b[from + i] * H * 0.46; i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); };
+    plot(bufIn, t - lag, cssVar('--scope-dry'), 2); plot(bufOut, t, cssVar('--scope-wet'), 3);
   }
   function frame() { drawScope(); requestAnimationFrame(frame); }
 

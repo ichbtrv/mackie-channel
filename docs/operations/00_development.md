@@ -65,4 +65,4 @@ This turns off any hooks you already have in `.git/hooks`. To keep those, run `i
 - **A sample button says it couldn't load.** The page was opened as a local file. Serve it, or drop a WAV on the page.
 - **CMake can't find JUCE.** Pass `-DJUCE_DIR=/path/to/JUCE`.
 - **The null test shows a residual after a JS change.** The C++ twin is missing the change, or the plugin wasn't rebuilt.
-- **The browser drops out at high Drive.** Pick a lower Quality. Bright, hard-driven audio costs the most CPU.
+- **The browser drops out at high Drive.** Pick a lower Quality on `index.html`. `circuits.html` has no Quality control, so lower Drive there or pick another circuit: the Mackie costs the most. Bright, hard-driven audio costs the most CPU.
