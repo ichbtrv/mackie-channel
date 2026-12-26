@@ -1,0 +1,34 @@
+name: Labels
+
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/labels.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: labels
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Create or update labels
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          LABELS: '[{"name":"bug","color":"d73a4a","description":"Something is broken"},{"name":"enhancement","color":"a2eeef","description":"A new behavior or improvement"},{"name":"prd","color":"5319e7","description":"A problem, solution and scope before code"},{"name":"needs more info","color":"fbca04","description":"Waiting on a reply from the author"},{"name":"size: small","color":"0e8a16","description":"Under 50 changed lines"},{"name":"size: medium","color":"fbca04","description":"50 to 249 changed lines"},{"name":"size: large","color":"d93f0b","description":"250 to 999 changed lines"},{"name":"size: x-large","color":"b60205","description":"1000 or more changed lines"}]'
+        run: |
+          set -eu
+          printf '%s' "$LABELS" | jq -c '.[]' | while read -r label; do
+            name=$(printf '%s' "$label" | jq -r .name)
+            color=$(printf '%s' "$label" | jq -r .color)
+            description=$(printf '%s' "$label" | jq -r .description)
+            gh label create "$name" --repo "$REPO" --color "$color" --description "$description" --force
+          done

@@ -1,0 +1,6 @@
+#!/bin/sh
+# managed by init-bruv v8 — do not edit
+# Rewritten on every `init-bruv init`.
+
+cd "$(git rev-parse --show-toplevel)" || exit 1
+exec sh .githooks/run-checks
