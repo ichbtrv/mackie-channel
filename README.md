@@ -4,6 +4,8 @@ A circuit simulation of one input channel of a Mackie CR1604-VLZ, used as an ove
 
 **Try it:** https://johnnyhawk02.github.io/mackie-channel/
 
+**Docs:** [using the plugin](docs/user/README.md) · [what the project is for](docs/PROJECT.md) · [architecture](docs/internals/01_architecture.md) · [local setup](docs/operations/00_development.md)
+
 ## How it works
 
 Each stage is a netlist of the real parts, solved every sample as a nonlinear circuit:

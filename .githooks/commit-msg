@@ -1,0 +1,92 @@
+#!/bin/sh
+# managed by init-bruv v8 — do not edit
+# Rewritten on every `init-bruv init`. Change the protected branches with `init-bruv init --protected`.
+
+PROTECTED="main"
+PATTERN='^(feat|fix|docs|refactor|perf|test|build|ci|chore|revert)(\([^()]+\))?!?: [^[:space:]].*$'
+EXEMPT='^(Merge |Revert "|fixup! |squash! )'
+MAX_SUBJECT=72
+DOCS_CHECKS="frontmatter size links budget"
+
+msg_file=$1
+cd "$(git rev-parse --show-toplevel)" || exit 1
+
+fail() {
+  printf 'commit-msg: %s\n' "$1" >&2
+  exit 1
+}
+
+# Protected branches. The very first commit of an empty repo is allowed.
+branch=$(git symbolic-ref --short -q HEAD)
+if git rev-parse -q --verify HEAD >/dev/null; then
+  for b in $PROTECTED; do
+    if [ "$branch" = "$b" ]; then
+      fail "'$branch' is protected. Commit on a branch instead: git switch -c <type>/<topic>"
+    fi
+  done
+fi
+
+# Conventional commit header.
+body=$(grep -v '^#' "$msg_file")
+header=$(printf '%s\n' "$body" | sed -n '/[^[:space:]]/{p;q;}')
+if ! printf '%s\n' "$header" | grep -Eq "$EXEMPT"; then
+  if ! printf '%s\n' "$header" | grep -Eq "$PATTERN"; then
+    fail "not a conventional commit: '$header'
+  Expected: type(scope)!: subject   (scope and ! are optional)
+  Types:    feat fix docs refactor perf test build ci chore revert
+  Example:  feat(auth): remember the last used login method"
+  fi
+  subject=${header#*: }
+  if [ "${#subject}" -gt "$MAX_SUBJECT" ]; then
+    fail "subject is ${#subject} characters; keep it to $MAX_SUBJECT or fewer."
+  fi
+fi
+
+if printf '%s\n' "$body" | grep -Eq '^Docs-Skip:[[:space:]]*[^[:space:]]'; then
+  exit 0
+fi
+
+# Docs budget: a fix or internal change shouldn't grow the docs.
+case " $DOCS_CHECKS " in
+  *' budget '*)
+    if command -v node >/dev/null 2>&1; then
+      node .githooks/check-docs-budget.mjs --staged "$header" || exit 1
+    fi
+    ;;
+esac
+
+# Docs map: staged code matching a rule needs its doc staged too.
+map=docs/docs-map
+[ -f "$map" ] || exit 0
+
+staged=$(git diff --cached --name-only)
+missing=""
+nl='
+'
+while read -r glob doc _; do
+  case $glob in ''|'#'*) continue ;; esac
+  [ -n "$doc" ] || continue
+  old_ifs=$IFS
+  IFS=$nl
+  for file in $staged; do
+    case $file in docs/*) continue ;; esac
+    # shellcheck disable=SC2254
+    case $file in
+      $glob)
+        if ! printf '%s\n' "$staged" | grep -qxF "$doc"; then
+          missing="$missing$nl  $file -> $doc"
+        fi
+        ;;
+    esac
+  done
+  IFS=$old_ifs
+done < "$map"
+
+if [ -n "$missing" ]; then
+  fail "these changes are covered by docs that aren't staged (see docs/docs-map):$missing
+
+Update and stage each doc. If a doc truly doesn't need to change, add a trailer
+to the commit message saying why, e.g.:
+  Docs-Skip: rename only, no behavior change"
+fi
+exit 0

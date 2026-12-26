@@ -1,0 +1,51 @@
+---
+description: What to test, how to prove a fix, and which commands to run.
+---
+
+# Testing
+
+There is no test runner, linter or typechecker, and CI runs no tests. The checks are scripts that print measurements. **They exit 0 whatever the numbers say**, so read the output and compare it with a run from before your change.
+
+## Commands
+
+| Command | Use it for |
+| --- | --- |
+| `node tools/unit.js` | The solver on tiny circuits: an inverting amp and a PNP bias point |
+| `node tools/test.js` | Mackie gain against theory, and distortion, at several Drive settings |
+| `node tools/eq.js` | EQ and lo cut frequency response |
+| `node tools/slew.js` | Clicks when Drive jumps |
+| `node tools/quality.js` | Each Quality preset against the 4x reference, and its speed |
+| `node tools/colour-thd.js` | Gain and harmonics of the colour circuits |
+| `plugin/tools/nulltest.sh` | The installed VST3 against the JS cores. Needs a [plugin build](../../plugin/README.md#build) first |
+
+## What to test
+
+- **A change to a JS core:** the scripts above for that core, before and after. Then port it to the C++ twin and run the null test.
+- **A change to the C++ only:** the null test. Every line should read `residual peak -inf` and `identical 100.00%`, apart from the exceptions in the [plugin README](../../plugin/README.md#null-test).
+- **A change meant only for speed:** the output must stay the same. Compare renders from before and after, not just the measurements.
+- **A page change:** open it in a browser and play a sample. Nothing automated covers the pages.
+
+## Proving a fix
+
+Every fix needs proof that it works: a test that fails before the fix and passes after it, a repro command, or before/after output. Say what the proof was when you hand back.
+
+Proof isn't automatically a permanent test. Keep a new test only when both hold:
+
+1. It catches a realistic regression that existing checks miss.
+2. Users would hit it, or it guards the match between the JS and the C++.
+
+Extend an existing script before adding a new one. Zero new tests is a valid outcome.
+
+## Async & timing
+
+No sleeps or polling. The cores are synchronous: `process()` returns finished output, so there is nothing to wait for. Remember to trim the latency that `info().latencySamples` reports before you compare renders.
+
+## Fixtures & test data
+
+- `samples/` holds the four bass samples that the scripts, the null test and both pages use. The auto-level tables were measured on them, so replacing one makes the tables stale.
+- `renders/` holds committed output for listening. No script reads it. Refresh it with [`tools/render.js`](../../tools/render.js) and [`tools/colour-render.js`](../../tools/colour-render.js).
+
+## Related
+
+- [Development setup](../operations/00_development.md)
+- [Scripts](./03_scripts.md)

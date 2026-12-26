@@ -1,0 +1,46 @@
+name: Bug report
+description: Something is broken.
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you saw.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The exact commands or clicks, in order.
+      render: shell
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The exact version or commit where you saw it.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Operating system, runtime version, and anything else that matters.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots
+  - type: textarea
+    id: agent-plan
+    attributes:
+      label: Prompt or implementation plan for an agent
+      description: Optional. The relevant code, the constraints, and how to validate the change.

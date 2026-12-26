@@ -1,0 +1,50 @@
+#!/bin/sh
+# managed by init-bruv v8 — do not edit
+# Rewritten on every `init-bruv init`.
+#
+# Runs every check on the staged changes, or on all tracked files with --all (for CI).
+
+DOCS_CHECKS="frontmatter size links budget"
+ARCHITECTURE_CHECKS=""
+SAFETY_TESTS=""
+
+cd "$(git rev-parse --show-toplevel)" || exit 1
+
+status=0
+for check in check-secrets; do
+  sh ".githooks/$check" "$@" || status=1
+done
+
+all=""
+[ "${1-}" != --all ] || all=yes
+
+node_checks=""
+for check in $DOCS_CHECKS; do
+  case $check in
+    frontmatter|links) script=check-docs ;;
+    # A page's link, or a package's build, may come in a later commit.
+    orphans) [ -n "$all" ] || continue; script=check-docs ;;
+    samples) [ -n "$all" ] || continue; script=check-doc-samples ;;
+    size) script=check-doc-size ;;
+    # At commit it runs in commit-msg, which knows the commit type.
+    budget) [ -n "$all" ] || continue; script=check-docs-budget ;;
+    *) continue ;;
+  esac
+  case " $node_checks " in *" $script "*) ;; *) node_checks="$node_checks $script" ;; esac
+done
+[ -z "$ARCHITECTURE_CHECKS" ] || node_checks="$node_checks check-architecture"
+# These run tests many times, so they are for CI and not for every commit.
+[ -z "$SAFETY_TESTS" ] || [ -z "$all" ] || node_checks="$node_checks check-safety"
+if [ -z "$node_checks" ]; then
+  :
+elif command -v node >/dev/null 2>&1; then
+  for check in $node_checks; do
+    node ".githooks/$check.mjs" "$@" || status=1
+  done
+elif [ -n "$all" ]; then
+  echo "run-checks: Node isn't installed, and these need it:$node_checks" >&2
+  status=1
+else
+  echo "run-checks: skipped, because Node isn't installed:$node_checks" >&2
+fi
+exit $status

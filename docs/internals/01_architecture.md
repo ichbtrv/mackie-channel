@@ -1,0 +1,75 @@
+---
+description: The main components, how they fit together, and the decisions behind them.
+---
+
+# Architecture
+
+Two JavaScript circuit-simulation cores with no dependencies. Two web pages, a set of Node scripts and, through C++ twins, a VST3 plugin all run the same models.
+
+## Overview
+
+A core describes each circuit as a netlist of real parts and solves it for every oversampled sample. How the solver works, what is modelled and what is left out are in the [README](../../README.md) and the header of each core.
+
+```mermaid
+flowchart LR
+  JS[JS cores] --> Web[Web pages]
+  JS --> Tools[Node scripts]
+  JS -. ported by hand .-> CPP[C++ twins]
+  CPP --> VST[Colourbox VST3]
+  JS --> Null[Null test]
+  VST --> Null
+```
+
+## Components
+
+### JS cores
+
+[`mackie-channel-core.js`](../../mackie-channel-core.js) and [`colour-circuits-core.js`](../../colour-circuits-core.js) own the sound: netlists, solver, oversampling, auto level and Quality presets. They must not touch the DOM, Web Audio or Node APIs.
+
+### Web pages
+
+[`index.html`](../../index.html) (the Mackie) and [`circuits.html`](../../circuits.html) (all four circuits) own the controls, playback, meters and scope. They have no build step and hold no DSP.
+
+### C++ twins
+
+[`MackieChannelCore.cpp`](../../plugin/Source/MackieChannelCore.cpp) and [`ColourCircuitsCore.cpp`](../../plugin/Source/ColourCircuitsCore.cpp) repeat the JS in the same order of floating-point operations. [`JsMath.cpp`](../../plugin/Source/JsMath.cpp) computes `exp`, `log`, `log1p` and `pow` as V8 does. They must not use JUCE.
+
+### Plugin
+
+[`PluginProcessor.cpp`](../../plugin/Source/PluginProcessor.cpp) owns the parameters, the crossfade between circuits or Quality settings, and the step down from High under load. [`PluginEditor.cpp`](../../plugin/Source/PluginEditor.cpp) hosts the knob and picture, a web page compiled into the plugin. Details are in the [plugin README](../../plugin/README.md).
+
+### Scripts
+
+[`tools/`](./03_scripts.md) renders and measures the JS cores. [`plugin/tools/`](../../plugin/README.md#null-test) compares the plugin against them.
+
+## Data flow
+
+1. The host or page averages the input to mono, because one channel strip is mono.
+2. The core scales samples to volts, upsamples, and steps stage A, then B, then C. Each stage's op-amp output drives the next as a voltage source.
+3. It downsamples and applies the auto-level gain.
+4. The mono result goes to both outputs.
+
+In the browser this runs in an AudioWorklet, with a ScriptProcessor on the main thread as the fallback.
+
+## Key decisions
+
+- **Circuits are solved, not shaped.** Clipping, asymmetry and recovery come from the parts. Lite is the one deliberate exception.
+- **The C++ is a port that nulls bit for bit.** That makes any difference a bug, not a matter of taste. It rules out tidying the arithmetic on one side only.
+- **The colour circuits carry their own copy of the JS solver.** This keeps work on them from touching the Mackie core and its bit-exact port. In C++ they share the Mackie's solver, which has the triode added.
+- **Every Quality setting has the same latency.** Switching never moves a track in a DAW.
+- **High steps down to Normal only when live.** An offline bounce always runs High.
+
+Optimisations that were tried and dropped, with the reasons, are in the README under [Quality settings](../../README.md#quality-settings). Read them before you tune the solver.
+
+## Constraints & traps
+
+- **The order of floating-point operations is part of the contract.** Reordering a sum or allowing fused multiply-add breaks the null test. The C++ cores are built with `-ffp-contract=off` for this reason.
+- **The worklet is built from source text.** Each core exports its `factory`, and the pages turn it into a string for the AudioWorklet. A factory that uses anything outside itself works in Node and breaks in the browser.
+- **The auto-level tables are measurements.** A change to gain, calibration or a circuit makes them stale. Measure again with the scripts in [Scripts](./03_scripts.md).
+- **The plugin picture has its own baked-in harmonics table.** It doesn't follow a change to a circuit.
+- **`plugin/web/graphics.html` is generated.** Edit `plugin/web/src/` and run `make-graphics.py`.
+
+## Related
+
+- [Glossary](./00_glossary.md)
+- [Testing](./02_testing.md)

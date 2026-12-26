@@ -1,0 +1,3 @@
+# Written once by init-bruv. The hooks are sh scripts, and a CRLF checkout
+# (core.autocrlf on Windows) breaks their shebang. Keep them LF everywhere.
+* text eol=lf
