@@ -4,7 +4,7 @@ One input channel of two Mackie mixers, the 1604-VLZ Pro and the CR1604-VLZ befo
 
 Clipping, asymmetry and recovery come from solving the circuit for every sample, not from a waveshaper.
 
-> The two mixers differ only in the preamp. One part of the Pro's, the gain leg around the TRIM pot, hasn't been checked against a schematic. [Where the parts come from, and what is still unchecked](docs/internals/04_circuits.md#which-mixers-these-are).
+> The two mixers differ only in the preamp. Both match their schematics, but nothing has been compared with a real desk. [Where the parts come from, and what is assumed](docs/internals/04_circuits.md#which-mixers-these-are).
 
 ## Try it
 

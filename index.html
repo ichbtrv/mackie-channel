@@ -198,7 +198,6 @@ select { font: 13px var(--f-body); background: var(--card); color: var(--ink); b
           <li><b>EQ</b>: the full mid (U101A/B with R120/R121 and C114/C115) and the hi/low Baxandall around U105A, set flat.</li>
           <li><b>Fader at U</b>: R107 wiper into U103A, gain 1 + 1K1/510.</li>
         </ul>
-        <p data-mixer="vlzpro">The wiring of the Pro preamp's gain leg (C1, trim, R1) has not been checked against a Pro schematic.</p>
         <p>Op-amps are a macromodel built from datasheet figures: gain-bandwidth, open-loop gain, output swing and output resistance. Values that are not in a service manual or a datasheet are assumptions, listed in docs/internals/04_circuits.md: the 2SA1084 saturation current, the trim pot's taper, the op-amp output resistance, and 0 dBFS = +18 dBu. Parts whose effect is above 90 kHz (small compensation caps, the Pro's L1) are left out. Quality picks how hard the model works. High runs the whole circuit at 4x oversampling, as the offline renders do; Normal at 3x and Eco at 2x, which use less CPU but alias more on bright, heavily driven sounds. Lite is not the circuit: it is a formula of the preamp's gain, the gain leg's bass shelf and the preamp's rail clip. It is about 100 times cheaper and close at low and mid Drive, but not at full Drive.</p>
       </details>
     </section>

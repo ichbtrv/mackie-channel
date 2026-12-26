@@ -22,11 +22,8 @@ There are two, and each has its own plugin. They differ only in the preamp: the 
 
 **1604-VLZ Pro.**
 
-- **Evidence:** the parts we checked match the parts lists in the Pro service manual, for boards 055-219-00 rev B and 055-220-00 rev A. The pod board, which is the preamp except its gain leg, also matches its schematic there in parts and connections: drawing 990-219-00 rev B, sheet 1, channels 1 and 2. Don't go by that sheet's title block, which says "CR1604 VLZ" under a "1604 VLZ PRO SERVICE MANUAL" header.
-- **Not checked:** the wiring of the gain leg on the main board: TRIM R162, R1, C1 and L1. Its values come from the parts list.
-- **Doesn't match:** at full Drive the calculated line gain is 49 dB, and the Pro owner's manual gives 45 dB. The minimum, about −15 dB, agrees.
-
-The Pro preamp and its gain are tracked in [#4](https://github.com/ichbtrv/mackie-channel/issues/4).
+- **Source:** every part and connection of channel 1 matches the Pro's schematics: drawing 990-219-00 rev B, sheet 1, for the pod board, and 990-220-00 rev A, sheet 1, for the main board, which holds the gain leg. The title blocks say "CR1604 VLZ", but every page is headed "1604 VLZ PRO SERVICE MANUAL".
+- **Doesn't match the owner's manual at full Drive:** see [The Pro's maximum gain](#the-pros-maximum-gain).
 
 ## How a circuit is solved
 
@@ -67,6 +64,19 @@ The CR1604-VLZ preamp's gain, by hand, is 3920 × (2 / Rg + 1 / 2490), where Rg 
 
 The pages and the plugins use the line input with the EQ centred, the lo cut off and the fader at U. The mic input and the other controls are only in the core.
 
+### The Pro's maximum gain
+
+At full Drive the parts on the schematic give about 4 dB more than the owner's manual. The minimum agrees.
+
+| Input | From the schematic | Owner's manual |
+| --- | --- | --- |
+| Line | 49.0 dB | 45 dB |
+| Mic | 63.9 dB | 60 dB |
+
+- **What it can't be:** the pad, the output amp, the EQ or the fader. An error there would shift the minimum as well.
+- **What it could be:** about 1.9 Ω more in the gain leg, from the pot, C1, L1 and the connectors, or a cautious round number in the manual. No document we have says which.
+- **Decision:** keep the parts as drawn. Adding 1.9 Ω without a source would only be scaling the output to reach 45 dB. Measuring a real desk at full TRIM would settle it.
+
 ### Assumed values
 
 | Item | Value | Why |
@@ -85,7 +95,9 @@ The pages and the plugins use the line input with the EQ centred, the lo cut off
 - **Op-amp slew rate:** the slowest op-amp crosses its whole swing in under one sample at 96 kHz.
 - **Clamp diodes D101 and D102 on the CR1604-VLZ.** They never conduct up to full scale on either input. Only a mic input driven 12 dB past full scale turns them on. Check with `node tools/clamp-diodes.js`.
 - **The op-amps' input range.** When the CR1604-VLZ clips hard, U101A's inputs come within about 3 V of the −16 V rail. A real NJM4560 may misbehave there, and the model doesn't.
-- **Meter taps, and everything after U103A.**
+- **Clamp diodes D56, D9, D40 and D24 on the Pro,** from the input transistors' bases to the ±16 V rails, and the RF beads L31 and L32.
+- **The load of the next stage on the preamp's output.** The stages are solved one after another, so U33A drives no load. The real load, estimated at 1.5K, would make it clip about 0.3 dB earlier.
+- **Meter taps, with R138 and R109, and everything after U103A.**
 
 ### What the checks show
 

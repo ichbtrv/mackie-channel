@@ -5,11 +5,8 @@
  * by node: the 1604-VLZ Pro (the default) and the CR1604-VLZ before it. Only
  * the preamp, stage A, differs. The `mixer` option picks one; see MIXERS.
  *
- * 1604-VLZ Pro: the parts checked match the parts lists in the Pro service
- * manual (pod board 055-219-00 rev B and main board 055-220-00 rev A, ch 1).
- * The pod board also matches its schematic there (990-219-00 rev B, sheet 1).
- * The gain leg on the main board (R162, R1, C1, L1) has its values from the
- * parts list; its wiring has not been checked against a schematic.
+ * 1604-VLZ Pro: every part and connection is from its schematics (pod board
+ * 990-219-00 rev B, sheet 1, and main board 990-220-00 rev A, sheet 1).
  * CR1604-VLZ: every part and connection is from the schematic in its service
  * manual ("CR1604-VLZ, channel", page 3, and "pod section sheet 1", page 4).
  * The lo cut, EQ and fader there are the same as on the Pro.
@@ -1024,8 +1021,8 @@
     // 1 + 2 R268 / (trim + R1 + 1/sC1) with C1 as a real capacitor (so the bass
     // shelf follows the knob without clicks), then U33A's rail as a hard clip,
     // then auto level. The rest of the path is flat with the EQ centred, apart
-    // from liteTrim, which lines the 1 kHz gain up with the circuit (the
-    // preamp's input loading the pad). Line input only. The gain, cap and rail
+    // from liteTrim, which lines the 1 kHz gain up with the circuit (R127
+    // in the EQ and R131 loading the fader). Line input only. The gain, cap and rail
     // are the mixer's own (MIXERS).
     _processLite(input, output, n) {
       const os = this.os, buf = this.osBuf, pk = this.peaks, T = this.T, target = this.p.drive;
