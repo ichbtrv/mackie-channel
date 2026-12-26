@@ -7,7 +7,7 @@
 #include <vector>
 
 // One Drive knob in front of a choice of circuits. The Circuit choice picks the
-// Mackie CR1604-VLZ channel (MackieChannel, the C++ twin of mackie-channel-core.js)
+// Mackie 1604-VLZ Pro channel (MackieChannel, the C++ twin of mackie-channel-core.js)
 // or one of the colour circuits (ColourCircuit, the twin of colour-circuits-core.js):
 // Tube Screamer, Fuzz Face, tweed Champ preamp. The Quality choice picks the Mackie
 // core's preset (High is 4x oversampling like tools/render.js); for the colour

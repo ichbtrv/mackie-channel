@@ -1,9 +1,15 @@
 /*
  * mackie-channel-core.js
  *
- * Circuit-level model of one input channel of a Mackie CR1604-VLZ, solved
- * node by node from the service-manual schematics (pod board 219 rev B, ch 1,
- * and main board 220 rev A, ch 1). No Web Audio, no DOM: it runs in an
+ * Circuit-level model of one input channel of a Mackie 1604-VLZ Pro, solved
+ * node by node. The parts checked match the parts lists in the Pro service
+ * manual (pod board 055-219-00 rev B and main board 055-220-00 rev A, ch 1).
+ * The pod board also matches its schematic there (990-219-00 rev B, sheet 1).
+ * The gain leg on the main board (R162, R1, C1, L1) has its values from the
+ * parts list; its wiring has not been checked against a schematic. The lo cut,
+ * EQ and fader are the same as on the schematic of the CR1604-VLZ, an earlier
+ * mixer with a different preamp. See docs/internals/04_circuits.md.
+ * No Web Audio, no DOM: it runs in an
  * AudioWorklet, a ScriptProcessor, or Node, and ports line for line to C++.
  * Its C++ twin is plugin/Source/MackieChannelCore.cpp (the VST3): change the
  * two together and rerun plugin/tools/nulltest.sh.
