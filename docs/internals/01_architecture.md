@@ -36,7 +36,7 @@ flowchart LR
 
 ### Plugin
 
-[`PluginProcessor.cpp`](../../plugin/Source/PluginProcessor.cpp) owns the parameters, the crossfade between circuits or Quality settings, and the step down from High under load. [`PluginEditor.cpp`](../../plugin/Source/PluginEditor.cpp) hosts the knob and picture, a web page compiled into the plugin. Details are in the [plugin README](../../plugin/README.md).
+[`PluginProcessor.cpp`](../../plugin/Source/PluginProcessor.cpp) owns the parameters, the crossfade between circuits or Quality settings, and the step down from High under load. [`ChannelPair.h`](../../plugin/Source/ChannelPair.h) runs one circuit per channel, or one for both while left and right are identical. [`PluginEditor.cpp`](../../plugin/Source/PluginEditor.cpp) hosts the knob and picture, a web page compiled into the plugin. Details are in the [plugin README](../../plugin/README.md).
 
 ### Scripts
 
@@ -44,10 +44,10 @@ flowchart LR
 
 ## Data flow
 
-1. The host or page averages the input to mono, because one channel strip is mono.
+1. One core takes one channel. The plugin gives left and right a core each. The pages and scripts average the input to mono.
 2. The core scales samples to volts, upsamples, and steps stage A, then B, then C. Each stage's op-amp output drives the next as a voltage source.
 3. It downsamples and applies the auto-level gain.
-4. The mono result goes to both outputs.
+4. The plugin sends each result to its own side. The pages send the mono result to both.
 
 In the browser this runs in an AudioWorklet, with a ScriptProcessor on the main thread as the fallback.
 
@@ -59,6 +59,8 @@ In the browser this runs in an AudioWorklet, with a ScriptProcessor on the main 
 - **Two plugins, one source.** The CR1604-VLZ and the Pro are separate plugins, so a session names the mixer it was made with. Only the identity and the mixer differ, set in [`plugin/CMakeLists.txt`](../../plugin/CMakeLists.txt). In the cores, `MIXERS` holds everything else that differs; stages B and C are shared.
 - **Every Quality setting has the same latency.** Switching never moves a track in a DAW.
 - **High steps down to Normal only when live.** An offline bounce always runs High.
+- **Stereo is two mono channels, with no mono switch.** Drive, Quality and Circuit are shared, and High steps down for both sides together, so the two sides never run different circuits.
+- **Two circuits become one again only when live.** Their states never come to match bit for bit, so going back changes the right side by up to −132 dBFS. A bounce stays exact and pays for both. How it works is in the [plugin README](../../plugin/README.md#how-it-works).
 
 Before you tune the solver, read what was [tried and dropped](./05_quality.md#tried-and-dropped).
 

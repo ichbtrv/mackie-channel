@@ -49,6 +49,18 @@ plugin/tools/nulltest.sh
 
 It renders each bass sample through each plugin and the JS, for every circuit, at several Quality and Drive settings, and prints what is left after subtracting. A perfect match reads `residual peak -inf` and `identical 100.00%`.
 
+| Part | What it covers | Should read |
+| --- | --- | --- |
+| `mono` | The same input on both sides | Exact |
+| `stereo` | Left and right that differ, that part in mid-stream and come together again, a mono bus, the default settings, and Circuit and Quality changes, one of them during a crossfade | Exact |
+| `rejoin` | Live playback, when the two sides become the same for good | Left exact. Right −132 dBFS or less, but not `-inf`, which would mean that it never went back to one circuit |
+
+The full run is slow. To split it up, set `MIXERS`, `SAMPLES` and `PARTS`, and run several side by side:
+
+```sh
+MIXERS=vlz SAMPLES="19-bass-6a" PARTS="stereo rejoin" plugin/tools/nulltest.sh
+```
+
 | Where | Result |
 | --- | --- |
 | Linux x86-64, before the CR1604-VLZ was added | The Mackie matched exactly in every case. So did the colour circuits at 4x with Drive still |
@@ -62,15 +74,19 @@ To find where a port goes wrong, use `tools/corerender.cpp`. It runs the C++ cor
 ## How it works
 
 - **Sound:** `Source/MackieChannelCore.cpp` and `Source/ColourCircuitsCore.cpp` repeat the JS statement by statement, in the same order of floating-point operations. When a JS core changes, make the same change here and run the null test.
-- **Mono:** the input is averaged to one channel, and the result goes to every output.
+- **Stereo:** each channel has its own circuit, under the same controls. A mono bus has one.
+- **One circuit while both sides are the same:** the left circuit runs and its output is copied. When a block has any difference, the right circuit first becomes an exact copy of the left one, then both run. So each side always gives what a circuit of its own would, and there is no step to hear.
+- **Back to one circuit:** only in live playback, after a second in which the inputs were identical and the two outputs stayed within −132 dBFS of each other. That is also the largest step it can make. It takes 4 to 19 seconds, because the coupling capacitors have to forget the difference. A bounce keeps both circuits, so it stays exact.
 - **Changing Circuit or Quality:** the new circuit is built on the message thread, then crossfaded in over 20 ms.
-- **High under load:** during playback, the Mackie at High times itself. Above about 80% of real time it hands its state to Normal. It returns after a second in which High would have used under 60%. An offline bounce always runs High.
+- **High under load:** during playback, the Mackie at High times itself, both channels together. Above about 80% of real time both hand their state to Normal. It returns after a second in which High would have used under 60%. An offline bounce always runs High.
 - **Delay:** 15 samples in every setting, reported to the host.
 - **Picture:** the knob and rings are a web page, built into the plugin so it works offline. The rings come from a table of each circuit's output for a 100 Hz sine at −12 dBFS, at 21 Drive settings. They don't follow the audio, or a later change to a circuit. The page holds both mixers' tables, and the editor tells it which plugin it is in.
 
 ## Constraints & traps
 
 - **Don't change the codes, bundle ids or parameter ids,** or saved sets lose their settings. The codes and ids are in the table at the top. The manufacturer is `Jhny`, and the parameters are `drive`, `quality` and `circuit`. Keep the Circuit list's order and length too.
+- **A state without a parameter leaves it alone,** so in a new instance it gets the default. Without the `quality` field, that is Eco. Changing a default changes how such a state sounds.
+- **`copyStateFrom` must copy everything the next sample depends on.** When you add state to a core, add it to that class's `live()` list. The null test's `split` rows catch most omissions, but not state that only the solver's sub-step fallback uses.
 - **Never reuse an older plugin's identity.** `Vlzd` with `com.johnny.vlzchanneldrive` (VLZ Channel Drive, and Colourbox before it was split in two) and `Vlzs` with `com.johnny.vlzchanneldrivestereo` (VLZ Channel Drive Stereo) are installed and used in real sessions. A DAW would take a plugin with either code for the old one. The cost of the new codes is that sessions saved with those plugins don't open in the new ones.
 - **Rounding has to match V8.** `Source/JsMath.cpp` computes `exp`, `log`, `log1p` and `pow` as Node 26.15.1 does, because the Mac's own versions can differ in the last bit. The cores are built with `-ffp-contract=off`. `JsMath.cpp` turns contraction back on, as V8's build does. Newer engines can round differently: Chrome 159 already does, and one Mackie render at High differed from Node's by −150.5 dBFS at most. A Node update could break the null test the same way.
 - **`web/graphics.html` is generated.** Edit the files in `web/src/`, then run `python3 plugin/web/src/make-graphics.py`.

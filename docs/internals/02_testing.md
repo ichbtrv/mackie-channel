@@ -26,7 +26,7 @@ The Mackie scripts measure the 1604-VLZ Pro. Set `MIXER=vlz` for the CR1604-VLZ,
 ## What to test
 
 - **A change to a JS core:** the scripts above for that core, before and after. Then port it to the C++ twin and run the null test.
-- **A change to the C++ only:** the null test. Every line should read `residual peak -inf` and `identical 100.00%`, apart from the known differences in the [plugin README](../../plugin/README.md#null-test).
+- **A change to the C++ only:** the null test. Every line should read `residual peak -inf` and `identical 100.00%`, apart from the `rejoin right` lines and the known differences in the [plugin README](../../plugin/README.md#null-test).
 - **A change meant only for speed:** the output must stay the same. Compare the [render hashes](#render-hashes) from before and after, not just the measurements.
 - **A page change:** open it in a browser and play a sample. Nothing automated covers the pages.
 

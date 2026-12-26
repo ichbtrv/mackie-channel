@@ -29,7 +29,7 @@ You need a Mac with Apple silicon and a DAW that loads VST3 plugins. There is no
 
 1. Pick a circuit in the top row.
 2. Drag up on the picture to turn up Drive. Hold Shift for fine moves, and double-click to go back to 0.
-3. If your computer struggles, pick a lower Quality in the bottom row.
+3. If your computer can take it, pick a higher Quality in the bottom row.
 
 The rings around the knob show the harmonics each circuit adds to a test tone at that Drive setting. They don't react to your track.
 
@@ -39,13 +39,13 @@ The rings around the knob show the harmonics each circuit adds to a test tone at
 Try both on your track. The original has less range: its gain starts about 4 dB higher than the Pro's and ends about 5 dB lower, so full Drive pushes it less hard. At full Drive it also keeps less low bass.
 
 **Which Quality should I use?**
-Start with High, the default. If your computer struggles, try Normal, then Eco. Eco suits bass and darker sounds, because bright sounds at high Drive can pick up audible aliasing. Lite uses the least CPU, but it only approximates the circuit and sounds different at high Drive.
+Start with Eco, the default. It suits bass and darker sounds. Bright sounds at high Drive can pick up audible aliasing, so try Normal or High for those. Lite uses the least CPU, but it only approximates the circuit and sounds different at high Drive.
 
 **Why does it use so much CPU?**
-It solves the whole circuit many times for every sample. Bright sounds at high Drive cost the most. During playback, the Mackie at High drops to Normal when it can't keep up, and returns by itself. An offline bounce always uses High.
+It solves the whole circuit many times for every sample. Bright sounds at high Drive cost the most, and a stereo track costs up to twice as much as a mono one. During playback, the Mackie at High drops to Normal when it can't keep up, and returns by itself. An offline bounce always uses High.
 
-**Why is my stereo track mono now?**
-A mixer channel is mono, so Colourbox mixes left and right together and sends the result to both sides.
+**Does it work in stereo?**
+Yes. Left and right each go through their own mixer channel, with the same Drive, so your track keeps its width. There is nothing to switch on. When both sides are the same, Colourbox runs one channel for both, so a mono track costs no more on a stereo track than on a mono one.
 
 **Why doesn't it get louder when I turn up Drive?**
 The output is levelled as you turn the knob, so you hear the change in tone and not just in volume.
