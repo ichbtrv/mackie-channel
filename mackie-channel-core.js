@@ -1,14 +1,19 @@
 /*
  * mackie-channel-core.js
  *
- * Circuit-level model of one input channel of a Mackie 1604-VLZ Pro, solved
- * node by node. The parts checked match the parts lists in the Pro service
+ * Circuit-level model of one input channel of two Mackie mixers, solved node
+ * by node: the 1604-VLZ Pro (the default) and the CR1604-VLZ before it. Only
+ * the preamp, stage A, differs. The `mixer` option picks one; see MIXERS.
+ *
+ * 1604-VLZ Pro: the parts checked match the parts lists in the Pro service
  * manual (pod board 055-219-00 rev B and main board 055-220-00 rev A, ch 1).
  * The pod board also matches its schematic there (990-219-00 rev B, sheet 1).
  * The gain leg on the main board (R162, R1, C1, L1) has its values from the
- * parts list; its wiring has not been checked against a schematic. The lo cut,
- * EQ and fader are the same as on the schematic of the CR1604-VLZ, an earlier
- * mixer with a different preamp. See docs/internals/04_circuits.md.
+ * parts list; its wiring has not been checked against a schematic.
+ * CR1604-VLZ: every part and connection is from the schematic in its service
+ * manual ("CR1604-VLZ, channel", page 3, and "pod section sheet 1", page 4).
+ * The lo cut, EQ and fader there are the same as on the Pro.
+ * See docs/internals/04_circuits.md.
  * No Web Audio, no DOM: it runs in an
  * AudioWorklet, a ScriptProcessor, or Node, and ports line for line to C++.
  * Its C++ twin is plugin/Source/MackieChannelCore.cpp (the VST3): change the
@@ -40,8 +45,11 @@
  *      pair, Q64/Q80/Q63 MMBT4403 current sources with the D80 bias string,
  *      U17A/U25A NJM2068 servo amps, TRIM R162 + R1 + C1 + L1 gain leg,
  *      U33A NJM2068 differential output amp.
+ *      On the CR1604-VLZ: J103 / mic input network, Q103/Q104 2SA1084 each with
+ *      an IMBTA06 (Q101/Q102), TRIM R162 + R108 + C103 gain leg, U101A NJM4560.
  *   B  Main board: C94/R167 and C121/R137 coupling, LO CUT U104A (SW101),
  *      mid EQ U101A/U101B, hi/low EQ U105A, all NJM4560.
+ *      The CR1604-VLZ's C104/R111 coupling sits where C94/R167 is, same values.
  *   C  Main board: C120, fader R107, C113, U103A NJM4560 (+10 dB).
  * OMITTED, because they act only far above the audio band and cannot be
  * represented at the model's sample rate anyway (corner frequencies at the
@@ -53,6 +61,9 @@
  *     op-amp stability caps (200 kHz to 6 MHz)
  *   Op-amp slew rate: the slowest part (NJM4560, 4 V/us) crosses its whole
  *     28 V swing in 7 us, under one sample at 96 kHz.
+ *   CR1604-VLZ preamp: C105, C106, C120, C128, C129 330p RF filters.
+ *   CR1604-VLZ D101, D102 DL4148 from the op-amp inputs down to -16 V: reverse
+ *     biased up to full scale on either input, `node tools/clamp-diodes.js`.
  * Metering taps (OL/-20 LED comparators, R138) and everything after U103A
  * (pan, mix buses) are not part of the channel path modelled here.
  *
@@ -87,6 +98,8 @@
     // effect: the servo loop fixes the collector currents, so Is only shifts
     // Vbe by a common-mode amount. Br and Vaf ASSUMED from the 4403 family.
     '2SA1084': { type: 'pnp', Is: 1e-13, Bf: 400, Br: 4, Vaf: 100 },
+    // IMBTA06 = MMBTA06: Diodes Incorporated SPICE model (DI_MMBTA06), its DC core only.
+    MMBTA06: { type: 'npn', Is: 50.8e-15, Bf: 479, Br: 4, Vaf: 161 },
     // DL4148 = 1N4148 (MELF). LTspice standard.dio model.
     '1N4148': { Is: 2.52e-9, N: 1.752 },
     // Op-amps. GBW / slew / gain / swing are datasheet typicals. Swing is
@@ -620,6 +633,37 @@
     return n;
   }
 
+  // Stage A of the CR1604-VLZ. Each side is a PNP with an NPN doing the heavy lifting;
+  // their currents are subtracted at U101A's inputs.
+  function stageAVlz(P) {
+    const n = new Netlist();
+    n.V('in', 'SRC'); n.V('inN', 'SRCN');
+    n.V('vcc', 'VCC'); n.V('vee', 'VEE');
+    if (P.input === 'line') {
+      // J103 TRS line input
+      n.C('SRC', 'LTh', 47e-6); n.R('LTh', 'Bh', 10000);     // C109, R114
+      n.C('SRCN', 'LTc', 47e-6); n.R('LTc', 'Bc', 10000);    // C110, R115
+    } else {
+      // J101 XLR
+      n.R('SRC', 'MPh', 4.7); n.R('SRCN', 'MPc', 4.7);       // R123, R124
+    }
+    n.C('MPh', 'Bh', 47e-6); n.C('MPc', 'Bc', 47e-6);        // C102, C101
+    n.R('MPh', '0', 6810); n.R('MPc', '0', 6810);            // R102, R101 (phantom off: bus at ground)
+    n.R('Bh', '0', 1300); n.R('Bc', '0', 1300);              // R166, R146
+    n.Q('Ch', 'Bh', 'Eh', MODELS['2SA1084']);                // Q103
+    n.Q('Eh', 'Ch', 'Nn', MODELS.MMBTA06); n.R('Ch', 'Nn', 510); // Q101, R103
+    n.Q('Cc', 'Bc', 'Ec', MODELS['2SA1084']);                // Q104
+    n.Q('Ec', 'Cc', 'Np', MODELS.MMBTA06); n.R('Cc', 'Np', 510); // Q102, R104
+    n.R('Eh', 'VCC', 2490); n.R('Ec', 'VCC', 2490);          // R106, R107
+    // gain leg between the emitters: TRIM R162 + R108, C103
+    n.RV('Eh', 'G1', () => P.trimOhms + VLZ_RG_MIN); n.C('G1', 'Ec', 470e-6);
+    n.R('Nn', 'VEE', 825); n.R('Np', 'VEE', 825);            // R105, R110
+    n.R('Np', '0', 3920); n.R('O1', 'Nn', 3920);             // R145, R109
+    n.U('U101A', 'Np', 'Nn', 'O1', 'NJM4560', VCC, VEE);
+    n.out('diff', 'O1');
+    return n;
+  }
+
   function stageB(P) {
     const n = new Netlist();
     n.V('in', 'O33'); n.V('vcc', 'VCC'); n.V('vee', 'VEE');
@@ -683,14 +727,28 @@
   // there was 0.23 dB lower because of the coupling caps' low-end roll-off.
   const AUTO_LEVEL_DB = [-15.19, -12.01, -8.83, -5.65, -2.46, 0.72, 3.9, 6.69, 8.62, 9.89, 10.72, 11.27,
     11.67, 12, 12.28, 12.53, 12.75, 12.92, 13.08, 13.21, 13.32].map((v) => v + 0.23);
-  function autoLevelGain(rot) {
-    const x = Math.min(1, Math.max(0, rot)) * (AUTO_LEVEL_DB.length - 1), i = Math.min(AUTO_LEVEL_DB.length - 2, Math.floor(x)), t = x - i;
-    return Math.pow(10, -(AUTO_LEVEL_DB[i] + t * (AUTO_LEVEL_DB[i + 1] - AUTO_LEVEL_DB[i])) / 20);
+  // The same for the CR1604-VLZ (MIXER=vlz node tools/autolevel.js), shifted by +0.24 dB
+  // to its small-signal gain at Drive 0 and 1 kHz, -10.52 dB.
+  const VLZ_AUTO_LEVEL_DB = [-10.76, -8.03, -5.31, -2.58, 0.14, 2.86, 5.51, 7.6, 9.07, 10.09, 10.81, 11.32,
+    11.69, 11.99, 12.25, 12.48, 12.69, 12.88, 13.04, 13.19, 13.31].map((v) => v + 0.24);
+  function autoLevelGain(rot, mixer = 'vlzpro') {
+    const T = MIXERS[mixer].autoLevelDb;
+    const x = Math.min(1, Math.max(0, rot)) * (T.length - 1), i = Math.min(T.length - 2, Math.floor(x)), t = x - i;
+    return Math.pow(10, -(T[i] + t * (T[i + 1] - T[i])) / 20);
   }
   const DRIVE_TICK = 5e-3; // s between stage A rebuilds while Drive glides
   const GD_MIN = 1 + 2 * RFB / (10000 + RG_MIN), GD_MAX = 1 + 2 * RFB / RG_MIN;
-  function trimResistance(rotation) {
+  // CR1604-VLZ: R162 is a 5K special-taper part ("5KZY"), curve not in the manual either.
+  // ASSUMED: the same choice, gain linear in dB with rotation.
+  const VLZ_RF = 3920, VLZ_RE = 2490, VLZ_RG_MIN = 4.7; // R109 = R145, R106 = R107, R108
+  const vlzGain = (rg) => VLZ_RF * (2 / rg + 1 / VLZ_RE);
+  const VLZ_GAIN_MIN = vlzGain(5000 + VLZ_RG_MIN), VLZ_GAIN_MAX = vlzGain(VLZ_RG_MIN);
+  function trimResistance(rotation, mixer = 'vlzpro') {
     const r = Math.min(1, Math.max(0, rotation));
+    if (mixer === 'vlz') {
+      const g = Math.exp(Math.log(VLZ_GAIN_MIN) + r * (Math.log(VLZ_GAIN_MAX) - Math.log(VLZ_GAIN_MIN)));
+      return Math.max(0, 2 / (g / VLZ_RF - 1 / VLZ_RE) - VLZ_RG_MIN);
+    }
     const gd = Math.exp(Math.log(GD_MIN) + r * (Math.log(GD_MAX) - Math.log(GD_MIN)));
     return Math.max(0, 2 * RFB / (gd - 1) - RG_MIN);
   }
@@ -810,8 +868,13 @@
   };
 
   class MackieChannel {
+    // opts: DEFAULTS, plus quality or oversample, and mixer ('vlzpro' or 'vlz', fixed for the channel's life)
     constructor(sampleRate, opts = {}) {
       this.fs = sampleRate;
+      this.mixer = opts.mixer === undefined ? 'vlzpro' : opts.mixer;
+      if (!Object.prototype.hasOwnProperty.call(MIXERS, this.mixer)) throw new Error(`unknown mixer '${this.mixer}'. Use one of: ${Object.keys(MIXERS).join(', ')}.`);
+      if (this.mixer !== 'vlzpro' && opts.quality === 'lite2') throw new Error("quality 'lite2' only exists for mixer 'vlzpro'. Use 'lite'.");
+      this.mx = MIXERS[this.mixer];
       // quality preset (QUALITY below); without one, opts.oversample at full precision
       const Q = QUALITY[opts.quality] || { os: opts.oversample || 1, tol: 1e-18 };
       this.quality = QUALITY[opts.quality] ? opts.quality : null;
@@ -835,7 +898,7 @@
 
     _derive() {
       const p = this.p, P = this.P;
-      P.trimOhms = trimResistance(this.driveNow);
+      P.trimOhms = trimResistance(this.driveNow, this.mixer);
       // Drive slew: two one-poles in series (tau/2 each) on the rotation, so the
       // glide starts and ends gently. The taper is dB-linear, so the gain glides
       // evenly in dB. The trim is exact every sample through the variable-
@@ -852,7 +915,7 @@
       P.faderRatio = p.faderDb <= -90 ? 0 : Math.min(1, Math.pow(10, p.faderDb / 20) / ampGain);
       this.inGain = p.fullScaleVolts;
       this.outGainBase = Math.pow(10, p.outputDb / 20) / p.fullScaleVolts;
-      this.outGain = this.outGainBase * (p.autoLevel ? autoLevelGain(this.driveNow) : 1);
+      this.outGain = this.outGainBase * (p.autoLevel ? autoLevelGain(this.driveNow, this.mixer) : 1);
     }
 
     _build(fresh) {
@@ -861,7 +924,7 @@
       if (fresh || key !== this.topoKey) {
         // topology change: new circuits, settle each to its operating point
         this.topoKey = key;
-        this.A = new Circuit(stageA(P), this.T);
+        this.A = new Circuit(this.mx.stageA(P), this.T);
         this.B = new Circuit(stageB(P), this.T);
         this.C = new Circuit(stageC(P), this.T);
         this.A.tol = this.B.tol = this.C.tol = this.tol;
@@ -871,7 +934,8 @@
         this.B.settle(this.uB, this.T);
         this.uC[0] = this.B.y[this.B.outNames.indexOf('post')];
         this.C.settle(this.uC, this.T);
-        this.ixA = { hot: this.A.outNames.indexOf('pre_hot'), cold: this.A.outNames.indexOf('pre_cold'), diff: this.A.outNames.indexOf('diff') };
+        const diff = this.A.outNames.indexOf('diff'), pre = (k) => { const i = this.A.outNames.indexOf(k); return i < 0 ? diff : i; };
+        this.ixA = { hot: pre('pre_hot'), cold: pre('pre_cold'), diff };
         this.ixB = { post: this.B.outNames.indexOf('post'), mid: this.B.outNames.indexOf('eqmid'), va: this.B.outNames.indexOf('va') };
         this.ixC = { fader: this.C.outNames.indexOf('fader') };
       } else {
@@ -898,18 +962,16 @@
 
     info() {
       // readouts follow the knob (the target), not the gliding value
-      const rg = trimResistance(this.p.drive) + RG_MIN;
-      const gd = 1 + 2 * RFB / rg;
-      // line pad: R197 || R523 (phantom feed, via C349) against R220
-      const shunt = 1 / (1 / 1500 + 1 / 6810);
-      const pad = this.p.input === 'mic' ? 1 : shunt / (5620 + shunt);
+      const mx = this.mx, rg = trimResistance(this.p.drive, this.mixer) + mx.rgMin, gain = mx.preGain(rg);
+      const pad = this.p.input === 'mic' ? 1 : mx.linePad;
       return {
-        trimOhms: rg - RG_MIN, gainLegOhms: rg, driveNow: this.driveNow,
-        autoLevelDb: this.p.autoLevel ? 20 * Math.log10(autoLevelGain(this.p.drive)) : 0,
-        preGainDb: 20 * Math.log10(gd * 5110 / 10000),
-        channelGainDb: 20 * Math.log10(pad * gd * 5110 / 10000),
+        mixer: this.mixer,
+        trimOhms: rg - mx.rgMin, gainLegOhms: rg, driveNow: this.driveNow,
+        autoLevelDb: this.p.autoLevel ? 20 * Math.log10(autoLevelGain(this.p.drive, this.mixer)) : 0,
+        preGainDb: 20 * Math.log10(gain),
+        channelGainDb: 20 * Math.log10(pad * gain),
         padDb: 20 * Math.log10(pad),
-        c1CornerHz: 1 / (2 * Math.PI * rg * 1000e-6),
+        c1CornerHz: 1 / (2 * Math.PI * rg * mx.gainLegCap),
         latencySamples: this.ovs.latency,
         quality: this.quality, oversample: this.os,
         avgIterations: this.steps && !this.lite ? this.A.iters / this.steps : 0,
@@ -936,8 +998,8 @@
             let d = this.driveNow + (m1 - this.driveNow) * a;
             if (Math.abs(target - d) < 1e-5 && Math.abs(target - m1) < 1e-5) { d = this.driveMid = target; gliding = false; }
             this.driveNow = d;
-            this.P.trimOhms = trimResistance(d);
-            if (this.p.autoLevel) this.outGain = this.outGainBase * autoLevelGain(d);
+            this.P.trimOhms = trimResistance(d, this.mixer);
+            if (this.p.autoLevel) this.outGain = this.outGainBase * autoLevelGain(d, this.mixer);
             if (!gliding || ++this.slewCount >= this.slewTick) { this.slewCount = 0; A.setT(this.T); }
             else A.updateRV();
           }
@@ -962,12 +1024,13 @@
     // 1 + 2 R268 / (trim + R1 + 1/sC1) with C1 as a real capacitor (so the bass
     // shelf follows the knob without clicks), then U33A's rail as a hard clip,
     // then auto level. The rest of the path is flat with the EQ centred, apart
-    // from LITE_TRIM, which lines the 1 kHz gain up with the circuit (the
-    // preamp's input loading the pad). Line input only.
+    // from liteTrim, which lines the 1 kHz gain up with the circuit (the
+    // preamp's input loading the pad). Line input only. The gain, cap and rail
+    // are the mixer's own (MIXERS).
     _processLite(input, output, n) {
       const os = this.os, buf = this.osBuf, pk = this.peaks, T = this.T, target = this.p.drive;
-      const pad = LINE_PAD * this.inGain, L = VCC - MODELS.NJM2068.headroom, kc = T / 1000e-6;
-      let gliding = this.driveNow !== target, rg = trimResistance(this.driveNow) + RG_MIN, vc = this.vc, pmax = 0;
+      const mx = this.mx, pad = mx.linePad * this.inGain, L = mx.limits.diff, kc = T / mx.gainLegCap;
+      let gliding = this.driveNow !== target, rg = trimResistance(this.driveNow, this.mixer) + mx.rgMin, vc = this.vc, pmax = 0;
       for (let s = 0; s < n; s++) {
         const up = this.ovs.up(input[s] * pad);
         for (let k = 0; k < os; k++) {
@@ -975,8 +1038,8 @@
             const a = this.slewA, m1 = this.driveMid += (target - this.driveMid) * a;
             let d = this.driveNow + (m1 - this.driveNow) * a;
             if (Math.abs(target - d) < 1e-5 && Math.abs(target - m1) < 1e-5) { d = this.driveMid = target; gliding = false; }
-            this.driveNow = d; rg = trimResistance(d) + RG_MIN;
-            if (this.p.autoLevel) this.outGain = this.outGainBase * autoLevelGain(d);
+            this.driveNow = d; rg = trimResistance(d, this.mixer) + mx.rgMin;
+            if (this.p.autoLevel) this.outGain = this.outGainBase * autoLevelGain(d, this.mixer);
           }
           const v = up[k];
           let d;
@@ -997,29 +1060,53 @@
             d = (RFB / 10000) * (oh - oc);
           } else {
             vc = (vc + kc * v / rg) / (1 + kc / rg);      // C1, backward Euler
-            d = (RFB / 10000) * (v + 2 * RFB * (v - vc) / rg);
+            d = mx.liteGain(v, vc, rg);
           }
           if (d > L) d = L; else if (d < -L) d = -L;
           const ad = Math.abs(d); if (ad > pmax) pmax = ad;
           buf[k] = d;
         }
-        output[s] = this.ovs.down(buf) * this.outGain * LITE_TRIM;
+        output[s] = this.ovs.down(buf) * this.outGain * mx.liteTrim;
       }
       this.vc = vc;
       if (pmax > pk.diff) pk.diff = pk.eq = pk.fader = pmax;
-      const pp = Math.min(L, pmax / (2 * RFB / 10000)); if (pp > pk.pre) pk.pre = pp;
+      const pp = mx.litePre(pmax, L); if (pp > pk.pre) pk.pre = pp;
       return output;
     }
   }
-  const LINE_PAD = (1 / (1 / 1500 + 1 / 6810)) / (5620 + 1 / (1 / 1500 + 1 / 6810)); // R220 into R197 || R523
-  const LITE_TRIM = Math.pow(10, -0.3 / 20);
   const ISRC = 1.4e-3; // Q64/Q80 current sources: (VCC - BIAS - Vbe) / R427
 
-  // swing limits per stage, for meters
-  const LIMITS = {
-    pre: VCC - MODELS.NJM2068.headroom, diff: VCC - MODELS.NJM2068.headroom,
-    eq: VCC - MODELS.NJM4560.headroom, fader: VCC - MODELS.NJM4560.headroom,
+  // swing limits per stage in volts, for meters
+  const MAIN_LIMITS = { eq: VCC - MODELS.NJM4560.headroom, fader: VCC - MODELS.NJM4560.headroom };
+  const LIMITS = { pre: VCC - MODELS.NJM2068.headroom, diff: VCC - MODELS.NJM2068.headroom, ...MAIN_LIMITS };
+  // series resistor into the base resistor || the phantom feed
+  const linePad = (series, base) => (1 / (1 / base + 1 / 6810)) / (series + 1 / (1 / base + 1 / 6810));
+
+  // Lite only: what the two transistor pairs add to the CR1604-VLZ's gain leg. Per side
+  // (re + 984 / Bf) / (1 + gain of Q101): (20 + 2.5) / 82, from the solved bias currents.
+  const VLZ_PAIR_OHMS = 0.55;
+
+  // What differs between the two mixers. Stages B and C are shared.
+  // The CR1604-VLZ has one op-amp in its preamp, so its `pre` and `diff` peaks are the same.
+  const MIXERS = {
+    vlzpro: {
+      name: 'Mackie 1604-VLZ Pro', stageA, limits: LIMITS, autoLevelDb: AUTO_LEVEL_DB,
+      rgMin: RG_MIN, gainLegCap: 1000e-6, linePad: linePad(5620, 1500),
+      preGain: (rg) => (1 + 2 * RFB / rg) * 5110 / 10000,
+      liteGain: (v, vc, rg) => (RFB / 10000) * (v + 2 * RFB * (v - vc) / rg),
+      litePre: (peak, L) => Math.min(L, peak / (2 * RFB / 10000)),
+      liteTrim: Math.pow(10, -0.3 / 20),
+    },
+    vlz: {
+      name: 'Mackie CR1604-VLZ', stageA: stageAVlz, autoLevelDb: VLZ_AUTO_LEVEL_DB,
+      limits: { pre: VCC - MODELS.NJM4560.headroom, diff: VCC - MODELS.NJM4560.headroom, ...MAIN_LIMITS },
+      rgMin: VLZ_RG_MIN, gainLegCap: 470e-6, linePad: linePad(10000, 1300),
+      preGain: vlzGain,
+      liteGain: (v, vc, rg) => VLZ_RF * (v / VLZ_RE + 2 * (v - vc) / (rg + VLZ_PAIR_OHMS)),
+      litePre: (peak) => peak,
+      liteTrim: Math.pow(10, -0.33 / 20),
+    },
   };
 
-  return { MackieChannel, QUALITY, Oversampler, Circuit, Netlist, stageA, stageB, stageC, trimResistance, MODELS, LIMITS, DEFAULTS, factory: MackieChannelCoreFactory };
+  return { MackieChannel, QUALITY, Oversampler, Circuit, Netlist, MIXERS, stageA, stageAVlz, stageB, stageC, trimResistance, MODELS, LIMITS, DEFAULTS, factory: MackieChannelCoreFactory };
 });

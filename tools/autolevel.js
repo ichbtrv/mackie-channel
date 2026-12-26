@@ -1,6 +1,6 @@
 // Measures the auto-level table: K-weighted loudness (BS.1770) of the bundled
 // bass samples through the channel at each Drive step, relative to the input.
-// node tools/autolevel.js  -> prints the table to paste into the core
+// node tools/autolevel.js  -> prints the table to paste into the core (MIXER=vlz measures the CR1604-VLZ)
 const { MackieChannel } = require('../mackie-channel-core.js');
 const { readWav } = require('./wav.js');
 function kweight(x, fs) { // BS.1770 pre-filter (shelf) + RLB high-pass, bilinear from the analog prototypes
@@ -22,7 +22,7 @@ const steps = 20, table = [];
 for (let s = 0; s <= steps; s++) {
   const d = s / steps; let sum = 0;
   for (const { sr, x } of src) {
-    const m = new MackieChannel(sr, { drive: d, autoLevel: false });
+    const m = new MackieChannel(sr, { drive: d, autoLevel: false, mixer: process.env.MIXER });
     const y = m.process(x, new Float32Array(x.length));
     sum += loud(y, sr) - loud(x, sr);
   }

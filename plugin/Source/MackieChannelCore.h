@@ -1,7 +1,7 @@
 /*
  * MackieChannelCore.h
  *
- * One input channel of a Mackie 1604-VLZ Pro (sources: see the JS header).
+ * One input channel of a Mackie 1604-VLZ Pro or CR1604-VLZ (sources: see the JS header).
  * C++ twin of ../../mackie-channel-core.js, ported line for line: same
  * netlists, same node numbering, same order of every floating-point
  * operation, so the plugin nulls against the JS renders. No JUCE in here,
@@ -163,8 +163,12 @@ private:
 // ============================================================================
 // Channel
 // ============================================================================
+// Which mixer's preamp stage A is. The lo cut, EQ and fader are the same on both.
+enum class Mixer { VlzPro, Vlz };
+
 struct Options
 {
+    Mixer mixer = Mixer::VlzPro; // fixed for a channel's life
     double drive = 0.3;          // TRIM rotation 0..1
     double driveSlewMs = 30;     // Drive smoothing time constant in ms (0 = jump)
     bool mic = false;            // false: 'line' (J68), true: 'mic' (J84)
@@ -186,7 +190,7 @@ class MackieChannel
 {
 public:
     MackieChannel (double sampleRate, const Options& opts);
-    void setParams (const Options& o);  // every field but oversample
+    void setParams (const Options& o);  // every field but oversample, quality and mixer
     void process (const float* input, float* output, int n);
     Peaks readPeaks() { Peaks pk = peaks; peaks = {}; return pk; }
     double latencySamples() const { return ovs.latency(); }
@@ -202,7 +206,7 @@ private:
     void processLite (const float* input, float* output, int n);
 
     double fs; int os; bool lite; double tol; double T;
-    double vc = 0; // lite: C1 voltage
+    double vc = 0; // lite: gain-leg capacitor voltage
     Oversampler ovs;
     Options p;
     std::shared_ptr<CircuitValues> P;
@@ -219,7 +223,9 @@ private:
     bool pending = false;
 };
 
-double trimResistance (double rotation);
-double autoLevelGain (double rot);
+double trimResistance (double rotation, Mixer mixer = Mixer::VlzPro);
+double autoLevelGain (double rot, Mixer mixer = Mixer::VlzPro);
+// Small-signal gain from the line input at a Drive rotation, by formula (info().channelGainDb in the JS)
+double channelGainDb (double rotation, Mixer mixer);
 
 } // namespace mackie

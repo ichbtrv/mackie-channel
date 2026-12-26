@@ -1,7 +1,8 @@
 const core = require('../mackie-channel-core.js');
-const P = { input: 'line', trimOhms: core.trimResistance(+process.argv[2]) };
+const mixer = process.env.MIXER || 'vlzpro', { stageA } = core.MIXERS[mixer];
+const P = { input: 'line', trimOhms: core.trimResistance(+process.argv[2], mixer) };
 const fs = 96000, T = 1 / fs, f = +process.argv[3], amp = +process.argv[4];
-const A = new core.Circuit(core.stageA(P), T);
+const A = new core.Circuit(stageA(P), T);
 const u = new Float64Array([0, 0, 16, -16]); A.settle(u, T);
 const names = A.outNames;
 for (let n = 0; n < fs * 0.03; n++) {

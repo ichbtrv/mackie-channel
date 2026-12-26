@@ -9,16 +9,24 @@ related:
 
 Each circuit is a netlist of real parts, solved for every oversampled sample. This page covers what the netlists contain and how far to trust them. The part values are in the cores.
 
-## Which mixer this is
+## Which mixers these are
 
-The Mackie circuit is a **1604-VLZ Pro**, not the earlier CR1604-VLZ.
+There are two, and each has its own plugin. They differ only in the preamp: the lo cut, EQ and fader have the same parts and wiring on both schematics.
 
-- **Evidence for the Pro:** the parts we checked match the parts lists in the Pro service manual, for boards 055-219-00 rev B and 055-220-00 rev A. The pod board, which is the preamp except its gain leg, also matches its schematic there in parts and connections: drawing 990-219-00 rev B, sheet 1, channels 1 and 2.
-- **Evidence against the CR1604-VLZ:** its schematic shows a different preamp, with one NJM4560 op-amp and a 5K trim. The lo cut, EQ and fader are the same on both mixers. Don't go by the title block of the Pro's pod board sheet, which says "CR1604 VLZ" under a "1604 VLZ PRO SERVICE MANUAL" header.
+| Mixer | `mixer` option | Preamp | TRIM |
+| --- | --- | --- | --- |
+| CR1604-VLZ, the original | `vlz` | Two transistor pairs into one NJM4560 | 5K |
+| 1604-VLZ Pro | `vlzpro`, the default | Transistor pair with current sources, servo amps and an output amp, NJM2068 | 10K |
+
+**CR1604-VLZ.** Every part and connection of the channel is read from the schematic in its service manual: the "Channel" page, and "Pod section sheet 1", channel 1.
+
+**1604-VLZ Pro.**
+
+- **Evidence:** the parts we checked match the parts lists in the Pro service manual, for boards 055-219-00 rev B and 055-220-00 rev A. The pod board, which is the preamp except its gain leg, also matches its schematic there in parts and connections: drawing 990-219-00 rev B, sheet 1, channels 1 and 2. Don't go by that sheet's title block, which says "CR1604 VLZ" under a "1604 VLZ PRO SERVICE MANUAL" header.
 - **Not checked:** the wiring of the gain leg on the main board: TRIM R162, R1, C1 and L1. Its values come from the parts list.
 - **Doesn't match:** at full Drive the calculated line gain is 49 dB, and the Pro owner's manual gives 45 dB. The minimum, about −15 dB, agrees.
 
-The preamp and its gain are tracked in [#4](https://github.com/ichbtrv/mackie-channel/issues/4).
+The Pro preamp and its gain are tracked in [#4](https://github.com/ichbtrv/mackie-channel/issues/4).
 
 ## How a circuit is solved
 
@@ -30,44 +38,67 @@ The preamp and its gain are tracked in [#4](https://github.com/ichbtrv/mackie-ch
 
 ## Mackie channel
 
+The 1604-VLZ Pro preamp:
+
 | Stage | Parts |
 | --- | --- |
 | Line input J68 | C142/C126 47 µF, R220/R212 5K62, R197/R168 1K50, phantom feed R523/R524 6K81 through C349/C350 |
 | Preamp | Q24/Q8 2SA1084 input pair with collector loads R371/R372; current sources Q64/Q80 and reference Q63, MMBT4403; bias string R483, D80, R484; servo amps U17A/U25A NJM2068 with R268/R323 5K11; gain leg C1 1000 µF, TRIM and R1 3.32 Ω |
 | Output amp | U33A NJM2068, R492/R425 10K, R370/R482 5K11 |
-| Coupling | C94/R167, C121/R137 |
+
+The CR1604-VLZ preamp:
+
+| Stage | Parts |
+| --- | --- |
+| Line input J103 | C109/C110 47 µF, R114/R115 10K, R166/R146 1K30, phantom feed R102/R101 6K81 through C102/C101 |
+| Input pairs | Q103/Q104 2SA1084, each with an IMBTA06 (Q101/Q102) and 510 Ω (R103/R104); fed from +16 V by R106/R107 2K49; gain leg TRIM, C103 470 µF and R108 4.7 Ω |
+| Output amp | U101A NJM4560, R109/R145 3K92, R105/R110 825 Ω to −16 V |
+
+The rest, on both:
+
+| Stage | Parts |
+| --- | --- |
+| Coupling | C94/R167 (C104/R111 on the CR1604-VLZ, same values), C121/R137 |
 | Lo cut | C104 to C106, R103 to R105, U104A, C107/R106 |
 | EQ | Mid: U101A/B, R120, R121, C114, C115, R122, R123, R133 to R136. Hi and low: U105A, R117 to R119, R124 to R127, C108 to C111 |
 | Fader | C120, R107, C113/R131, U103A with R101/R102 |
 
-The pages and the plugin use the line input with the EQ centred, the lo cut off and the fader at U. The mic input and the other controls are only in the core.
+The CR1604-VLZ preamp's gain, by hand, is 3920 × (2 / Rg + 1 / 2490), where Rg is the trim plus R108. After the line pad that runs from −10.2 to 44.3 dB.
+
+The pages and the plugins use the line input with the EQ centred, the lo cut off and the fader at U. The mic input and the other controls are only in the core.
 
 ### Assumed values
 
 | Item | Value | Why |
 | --- | --- | --- |
 | 0 dBFS | +18 dBu at the jack (EBU R68) | The model works in volts, so a digital level needs a voltage |
-| TRIM taper | Gain changes evenly in dB as the pot turns | The manual lists "10KZY" and gives no curve |
+| TRIM taper | Gain changes evenly in dB as the pot turns | The manuals list "10KZY" and, for the CR1604-VLZ, "5KZY", and give no curve |
 | FREQ pot taper | Reverse log, 10% at the middle | The standard C taper |
-| 2SA1084 Is, Br, Vaf | 1e-13 A, 4, 100 V | No published SPICE model. Changing Is tenfold either way, Vaf to 50 V or Br to 1 moved gain and harmonics by less than 0.1 dB at 100 Hz |
+| 2SA1084 Is, Br, Vaf | 1e-13 A, 4, 100 V | No published SPICE model. Changing Is tenfold either way, Vaf to 50 V or Br to 1 moved gain and harmonics by less than 0.1 dB at 100 Hz on the Pro. On the CR1604-VLZ, Vaf at 50 V raises the second harmonic by 3 dB below clipping, where it is 45 dB down, and by 0.15 dB once it clips |
 | Op-amp output resistance | 50 Ω | Typical for these parts; not in their datasheets |
 | Phantom power | Off, with its bus at ground | Normal for a line input |
 
 ### Left out
 
-- **Small capacitors that act above about 90 kHz:** C110, C79, C367, C315, C316, C158, C182, C214, C237, C123, C112 and C103. On the pod board, C110 is a different part from the EQ's C110.
+- **Small capacitors that act above about 90 kHz:** C110, C79, C367, C315, C316, C158, C182, C214, C237, C123, C112 and C103. On the CR1604-VLZ's pod board: C105, C106, C120, C128 and C129. The pod and main boards reuse numbers, so the preamp's C110 isn't the EQ's.
 - **L1, 4.7 µH:** worth −0.13 dB at 20 kHz at full gain.
 - **Op-amp slew rate:** the slowest op-amp crosses its whole swing in under one sample at 96 kHz.
+- **Clamp diodes D101 and D102 on the CR1604-VLZ.** They never conduct up to full scale on either input. Only a mic input driven 12 dB past full scale turns them on. Check with `node tools/clamp-diodes.js`.
+- **The op-amps' input range.** When the CR1604-VLZ clips hard, U101A's inputs come within about 3 V of the −16 V rail. A real NJM4560 may misbehave there, and the model doesn't.
 - **Meter taps, and everything after U103A.**
 
 ### What the checks show
 
 | Check | Result | Command |
 | --- | --- | --- |
-| Bias | Both servo outputs settle at 0.63 V, and the output at 0 V | `node tools/dc.js` |
-| Clean gain at 1 kHz | Below theory by up to 0.33 dB on line and 0.38 dB on mic | `node tools/test.js`, except at Drive 1, where its signal clips |
+| Bias, Pro | Both servo outputs settle at 0.63 V, and the output at 0 V | `node tools/dc.js` |
+| Bias, CR1604-VLZ | The output settles at 0 V | `MIXER=vlz node tools/dc.js` |
+| Clean gain at 1 kHz, Pro | Below theory by up to 0.33 dB on line and 0.38 dB on mic | `node tools/test.js`, except at Drive 1, where its signal clips |
+| Clean gain at 1 kHz, CR1604-VLZ | Below theory by 0.33 dB at Drive 0, 0.48 dB at 0.7 and 1.32 dB at 1 | `MIXER=vlz node tools/test.js` |
 | EQ | High ±15 dB at 12 kHz, low ±15 dB at 80 Hz, mid ±15 dB | `node tools/eq.js` |
 | Lo cut | −4.5 dB at 80 Hz, −31 dB at 30 Hz | `node tools/eq.js` |
+
+The first 0.32 dB of each gain gap is the EQ and fader stages, on both mixers. The CR1604-VLZ's extra loss at high Drive is its transistor pairs: they add about 0.55 Ω to a gain leg that is only 4.7 Ω at full Drive.
 
 **Nothing has been compared with a real desk.** To do that:
 
@@ -93,5 +124,5 @@ If the gain is wrong between the ends of the trim, suspect the taper first: `tri
 
 - **Auto level** lowers the output as Drive goes up, so you hear the tone change and not just the volume. Each circuit has a measured table: the K-weighted loudness (BS.1770) of the four bass samples at 21 Drive settings.
 - **It only holds for what it was measured on:** the line input, at the calibration above. `autoLevel: false` turns it off.
-- **The Mackie at Drive 0** is at unity at 1 kHz, and 0.4 dB down at 20 Hz from the coupling capacitors and EQ.
+- **Either Mackie at Drive 0** is at unity at 1 kHz, and 0.4 dB down at 20 Hz from the coupling capacitors and EQ.
 - **Drive slew** smooths a Drive change over 30 ms. In `node tools/slew.js`, a jump clicks 3 to 5 dB below the signal's peak without it, and at least 76 dB below with it.

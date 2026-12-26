@@ -17,8 +17,11 @@ There is no test runner, linter or typechecker, and CI runs no tests. The checks
 | `node tools/quality.js` | Each Quality preset against the 4x reference, and its speed |
 | `node tools/colour-thd.js` | Gain and harmonics of the colour circuits |
 | `node tools/render-hash.js` | One hash of the raw output per circuit, Quality and Drive. For a change that must not alter the sound. See [Render hashes](#render-hashes) |
+| `node tools/clamp-diodes.js` | Whether the CR1604-VLZ's clamp diodes, which the model leaves out, would conduct |
 | `node tools/taps.js` | The oversampling filter taps are the same in both JS cores and the C++. Exits 1 if they aren't |
 | `plugin/tools/nulltest.sh` | The VST3 in `plugin/build` against the JS cores. Needs a [plugin build](../../plugin/README.md#build) first |
+
+The Mackie scripts measure the 1604-VLZ Pro. Set `MIXER=vlz` for the CR1604-VLZ, and run both after a change to a shared stage or the solver. `render-hash.js` and `nulltest.sh` always cover both.
 
 ## What to test
 

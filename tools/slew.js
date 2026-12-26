@@ -1,5 +1,5 @@
 // Drive slew: jump the Drive knob mid-signal and measure the click it makes.
-// node tools/slew.js
+// node tools/slew.js   (MIXER=vlz measures the CR1604-VLZ)
 const { MackieChannel } = require('../mackie-channel-core.js');
 const fs = 48000, N = fs, f = 110, amp = Math.pow(10, -50 / 20), jumpAt = 187 * 128;
 function highpass(x, fc) {
@@ -14,7 +14,7 @@ function highpass(x, fc) {
   return y;
 }
 function run(slewMs, from, to, os = 1) {
-  const m = new MackieChannel(fs, { drive: from, driveSlewMs: slewMs, oversample: os, outputDb: -20 });
+  const m = new MackieChannel(fs, { mixer: process.env.MIXER, drive: from, driveSlewMs: slewMs, oversample: os, outputDb: -20 });
   const x = new Float32Array(N), y = new Float32Array(N), B = 128;
   for (let i = 0; i < N; i++) x[i] = amp * Math.sin(2 * Math.PI * f * i / fs);
   const t0 = process.hrtime.bigint();

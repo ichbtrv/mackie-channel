@@ -1,10 +1,17 @@
 ---
-description: How to install and use the Colourbox plugin, with answers to common questions.
+description: How to install and use the Colourbox plugins, with answers to common questions.
 ---
 
 # Colourbox
 
 Colourbox puts the overdrive of a Mackie mixer channel on any track in your DAW, with one Drive knob. It also has a Tube Screamer, a Fuzz Face and a Tweed Champ preamp.
+
+There are two plugins, one for each mixer:
+
+- **Colourbox VLZ** is the original CR1604-VLZ.
+- **Colourbox VLZ Pro** is the 1604-VLZ Pro that came after it.
+
+Only the Mackie circuit differs, and you can use both in one project.
 
 To hear it before you install anything, try the [web page](https://johnnyhawk02.github.io/mackie-channel/).
 
@@ -13,10 +20,10 @@ To hear it before you install anything, try the [web page](https://johnnyhawk02.
 You need a Mac with Apple silicon and a DAW that loads VST3 plugins. There is no download yet, so you build it yourself.
 
 > [!WARNING]
-> Do you already have **VLZ Channel Drive**? Your DAW sees it and Colourbox as the same plugin, so it may load only one of them. Move the old one out of your plug-ins folder and keep a copy. **VLZ Channel Drive Stereo** is a separate plugin and isn't affected.
+> Projects saved with the earlier **Colourbox**, **VLZ Channel Drive** or **VLZ Channel Drive Stereo** won't open in these plugins. Your DAW sees them as different plugins. Keep the old plugin installed for those projects. The new ones install next to it.
 
-1. Follow the [build steps](../../plugin/README.md#build), including the step that installs the plugin.
-2. Rescan plugins in your DAW, then add **Colourbox** to a track.
+1. Follow the [build steps](../../plugin/README.md#build), including the step that installs the plugins.
+2. Rescan plugins in your DAW, then add **Colourbox VLZ** or **Colourbox VLZ Pro** to a track.
 
 ## Use it
 
@@ -27,6 +34,9 @@ You need a Mac with Apple silicon and a DAW that loads VST3 plugins. There is no
 The rings around the knob show the harmonics each circuit adds to a test tone at that Drive setting. They don't react to your track.
 
 ## Questions
+
+**Which plugin should I use?**
+Try both on your track. The original has less range: its gain starts about 4 dB higher than the Pro's and ends about 5 dB lower, so full Drive pushes it less hard. At full Drive it also keeps less low bass.
 
 **Which Quality should I use?**
 Start with High, the default. If your computer struggles, try Normal, then Eco. Eco suits bass and darker sounds, because bright sounds at high Drive can pick up audible aliasing. Lite uses the least CPU, but it only approximates the circuit and sounds different at high Drive.
@@ -43,5 +53,5 @@ The output is levelled as you turn the knob, so you hear the change in tone and 
 **Will changing Quality shift my track in time?**
 No. Every setting has the same small delay, which your DAW compensates for.
 
-**Can my old VLZ Channel Drive sets still open?**
-Yes, they open in Colourbox, because it is the same plugin under a new name. Sets that use VLZ Channel Drive Stereo still need that plugin.
+**Can my old Colourbox or VLZ Channel Drive projects open in the new plugins?**
+No. They still need the plugin they were saved with, so keep it installed. To move a track over, add Colourbox VLZ Pro and set the same Drive, Quality and circuit by hand: its sound is the same as the old Colourbox.

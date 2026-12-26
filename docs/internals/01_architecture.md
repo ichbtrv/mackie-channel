@@ -15,7 +15,7 @@ flowchart LR
   JS[JS cores] --> Web[Web pages]
   JS --> Tools[Node scripts]
   JS -. ported by hand .-> CPP[C++ twins]
-  CPP --> VST[Colourbox VST3]
+  CPP --> VST[Colourbox VLZ and VLZ Pro VST3s]
   JS --> Null[Null test]
   VST --> Null
 ```
@@ -28,7 +28,7 @@ flowchart LR
 
 ### Web pages
 
-[`index.html`](../../index.html) (the Mackie) and [`circuits.html`](../../circuits.html) (all four circuits) own the controls, playback, meters and scope. They have no build step and hold no DSP.
+[`index.html`](../../index.html) (the two Mackies) and [`circuits.html`](../../circuits.html) (every circuit) own the controls, playback, meters and scope. They have no build step and hold no DSP.
 
 ### C++ twins
 
@@ -56,6 +56,7 @@ In the browser this runs in an AudioWorklet, with a ScriptProcessor on the main 
 - **Circuits are solved, not shaped.** Clipping, asymmetry and recovery come from the parts. Lite is the one deliberate exception.
 - **The C++ port is meant to match the JS bit for bit.** That makes any difference a bug, not a matter of taste. It rules out tidying the arithmetic on one side only. Where it has been checked, and the one known difference, are in the [plugin README](../../plugin/README.md#null-test).
 - **The colour circuits carry their own copy of the JS solver.** This keeps work on them from touching the Mackie core and its bit-exact port. In C++ they share the Mackie's solver, which has the triode added.
+- **Two plugins, one source.** The CR1604-VLZ and the Pro are separate plugins, so a session names the mixer it was made with. Only the identity and the mixer differ, set in [`plugin/CMakeLists.txt`](../../plugin/CMakeLists.txt). In the cores, `MIXERS` holds everything else that differs; stages B and C are shared.
 - **Every Quality setting has the same latency.** Switching never moves a track in a DAW.
 - **High steps down to Normal only when live.** An offline bounce always runs High.
 
@@ -67,7 +68,7 @@ Before you tune the solver, read what was [tried and dropped](./05_quality.md#tr
 - **The worklet is built from source text.** Each core exports its `factory`, and the pages turn it into a string for the AudioWorklet. A factory that uses anything outside itself works in Node and breaks in the browser.
 - **The oversampling filter taps are a table, not a formula.** `Math.sin` can differ in the last bit from one JavaScript engine build to another, and that made Normal and Eco differ from the C++. `PRESET_TAPS` in the Mackie core is the source. The colour core and `OversamplerTaps.h` hold copies, because a factory can't share code, and `node tools/taps.js` checks them. Any factor other than 2, 3 or 4 is still computed at run time and may not match.
 - **The auto-level tables are measurements.** A change to gain, calibration or a circuit makes them stale. Measure again with the scripts in [Scripts](./03_scripts.md).
-- **The plugin picture has its own baked-in harmonics table.** It doesn't follow a change to a circuit.
+- **The plugin picture has its own baked-in harmonics table.** It doesn't follow a change to a circuit. Check and rewrite it with `node tools/picture-table.js`.
 - **`plugin/web/graphics.html` is generated.** Edit `plugin/web/src/` and run `make-graphics.py`.
 
 ## Related

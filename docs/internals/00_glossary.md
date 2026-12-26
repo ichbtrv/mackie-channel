@@ -9,8 +9,9 @@ Shared vocabulary for mackie-channel. One line per term. This is not a feature i
 ## Product
 
 - **Drive** — the one knob, 0 to 1 in code. On the Mackie it is the TRIM pot's rotation; on each colour circuit it is that circuit's own gain control. _Avoid:_ gain, trim (except for the physical pot).
-- **Colourbox** — the VST3 plugin in [`plugin/`](../../plugin/README.md). _Avoid:_ VLZ Channel Drive, its old name. VLZ Channel Drive Stereo is a separate plugin, not built here.
-- **Mackie** — the mixer circuit, which models a [1604-VLZ Pro](./04_circuits.md#which-mixer-this-is). _Avoid:_ CR1604-VLZ, an earlier mixer with a different preamp.
+- **Colourbox VLZ**, **Colourbox VLZ Pro** — the two VST3 plugins in [`plugin/`](../../plugin/README.md), one per mixer, built from one source. **Colourbox** alone means both. _Avoid:_ VLZ Channel Drive and VLZ Channel Drive Stereo, which are older plugins, not built here.
+- **Mackie** — the mixer circuit: the [CR1604-VLZ or the 1604-VLZ Pro](./04_circuits.md#which-mixers-these-are). In a plugin's Circuit list, that plugin's own mixer.
+- **Mixer** — which of the two Mackies: `vlz` for the CR1604-VLZ, `vlzpro` for the 1604-VLZ Pro. _Avoid:_ "the VLZ" alone in prose, because both are VLZs.
 - **Circuit** — which model the plugin runs: Mackie, Tube Screamer, Fuzz Face or Tweed Champ. In solver code, `Circuit` is the class that solves one netlist.
 - **Colour circuits** — the three non-Mackie models in [`colour-circuits-core.js`](../../colour-circuits-core.js): `ts808`, `fuzz` and `tweed`.
 - **Quality** — the preset that trades CPU against aliasing: High, Normal, Eco or Lite. High is the reference the others are measured against.

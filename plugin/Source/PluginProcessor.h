@@ -6,8 +6,11 @@
 #include <memory>
 #include <vector>
 
-// One Drive knob in front of a choice of circuits. The Circuit choice picks the
-// Mackie 1604-VLZ Pro channel (MackieChannel, the C++ twin of mackie-channel-core.js)
+// Two plugins are built from this source: Colourbox VLZ and Colourbox VLZ Pro. They differ
+// in identity (plugin/CMakeLists.txt) and in which mixer the Mackie circuit is.
+//
+// One Drive knob in front of a choice of circuits. The Circuit choice picks the plugin's
+// Mackie channel (MackieChannel, the C++ twin of mackie-channel-core.js)
 // or one of the colour circuits (ColourCircuit, the twin of colour-circuits-core.js):
 // Tube Screamer, Fuzz Face, tweed Champ preamp. The Quality choice picks the Mackie
 // core's preset (High is 4x oversampling like tools/render.js); for the colour
@@ -32,6 +35,9 @@ struct ColourboxVoice
 class ColourboxProcessor : public juce::AudioProcessor, private juce::Timer
 {
 public:
+    // COLOURBOX_MIXER comes from plugin/CMakeLists.txt: Vlz or VlzPro
+    static constexpr mackie::Mixer mixer = mackie::Mixer::COLOURBOX_MIXER;
+
     // Quality choice index -> mackie::Options::Quality (the order shown in the editor)
     static constexpr int qualityPreset[4] = { mackie::Options::Lite, mackie::Options::Eco, mackie::Options::Normal, mackie::Options::High };
 
