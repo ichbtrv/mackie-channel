@@ -1,5 +1,6 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+#include "ChannelPair.h"
 
 #include <cmath>
 
@@ -18,50 +19,58 @@ const juce::StringArray ColourboxProcessor::circuitNames { mixer == mackie::Mixe
 
 namespace
 {
+    using MackiePair = mackie::ChannelPair<mackie::MackieChannel>;
+    using ColourPair = mackie::ChannelPair<mackie::ColourCircuit>;
+
     struct MackieVoice : ColourboxVoice
     {
-        mackie::Options o; std::unique_ptr<mackie::MackieChannel> ch;
-        MackieVoice (double rate, int quality, double drive) { o.mixer = ColourboxProcessor::mixer; o.drive = drive; o.quality = quality; ch = std::make_unique<mackie::MackieChannel> (rate, o); }
-        void setDrive (double d) override { o.drive = d; ch->setParams (o); }
-        void process (const float* in, float* out, int n) override { ch->process (in, out, n); }
-        double latencySamples() const override { return ch->latencySamples(); }
+        mackie::Options o; std::unique_ptr<MackiePair> pair;
+        MackieVoice (double rate, int quality, double drive, int channels) { o.mixer = ColourboxProcessor::mixer; o.drive = drive; o.quality = quality; pair = std::make_unique<MackiePair> (rate, o, channels); }
+        void setDrive (double d) override { o.drive = d; pair->setParams (o); }
+        void process (const float* const* in, float* const* out, int n) override { pair->process (in, out, n); }
+        double latencySamples() const override { return pair->latencySamples(); }
+        void setLive (bool l) override { pair->setLive (l); }
     };
     // The Mackie at High, with Normal standing by for passages High cannot run in real time.
-    // Only one of the two runs, except for the 3 ms of a switch.
+    // Both channels switch together, and only one of the two settings runs, except for the 3 ms of a switch.
     struct AdaptiveMackieVoice : ColourboxVoice
     {
-        mackie::Options o; std::unique_ptr<mackie::MackieChannel> hi, norm;
+        mackie::Options o; std::unique_ptr<MackiePair> hi, norm;
         double rate; bool live = false, onHi = true;
-        double load = 0;         // smoothed time taken / time available, of the running channel
+        double load = 0;         // smoothed time taken by all channels / time available, of the running setting
         double calm = 0;         // seconds High would have fitted again
         int fade = 0;            // samples left of a switch (warm-up, then crossfade)
-        std::vector<float> other;
+        juce::AudioBuffer<float> other;
         static constexpr int warmUp = 16, fadeLen = 112; // the new channel's output filter fills, then the fade
         static constexpr double dropAt = 0.8, backAt = 0.6, costRatio = 1.35, backAfter = 1.0;
 
-        AdaptiveMackieVoice (double r, double drive, int maxBlock) : rate (r), other ((size_t) maxBlock)
+        AdaptiveMackieVoice (double r, double drive, int channels, int maxBlock) : rate (r), other (channels, maxBlock)
         {
             o.mixer = ColourboxProcessor::mixer; o.drive = drive;
-            o.quality = mackie::Options::High; hi = std::make_unique<mackie::MackieChannel> (r, o);
-            o.quality = mackie::Options::Normal; norm = std::make_unique<mackie::MackieChannel> (r, o);
+            o.quality = mackie::Options::High; hi = std::make_unique<MackiePair> (r, o, channels);
+            o.quality = mackie::Options::Normal; norm = std::make_unique<MackiePair> (r, o, channels);
         }
         void setDrive (double d) override { o.drive = d; hi->setParams (o); norm->setParams (o); }
         double latencySamples() const override { return hi->latencySamples(); }
-        void setLive (bool l) override { live = l; }
+        void setLive (bool l) override { live = l; hi->setLive (l); norm->setLive (l); }
 
-        void process (const float* in, float* out, int n) override
+        void process (const float* const* in, float* const* out, int n) override
         {
-            mackie::MackieChannel& cur = onHi ? *hi : *norm; mackie::MackieChannel& old = onHi ? *norm : *hi;
+            MackiePair& cur = onHi ? *hi : *norm; MackiePair& old = onHi ? *norm : *hi;
             if (fade > 0) // finishing a switch: old fades out under cur
             {
                 const int k = juce::jmin (n, fade);
-                old.process (in, other.data(), k);
+                old.process (in, other.getArrayOfWritePointers(), k);
                 cur.process (in, out, n);
-                for (int i = 0; i < k; i++)
+                for (int c = 0; c < other.getNumChannels(); c++)
                 {
-                    const int left = fade - i; // fadeLen + warmUp .. 1
-                    const float t = left > fadeLen ? 0.0f : 1.0f - (float) left / (float) fadeLen;
-                    out[i] = other[(size_t) i] + t * (out[i] - other[(size_t) i]);
+                    const float* from = other.getReadPointer (c); float* to = out[c];
+                    for (int i = 0; i < k; i++)
+                    {
+                        const int remaining = fade - i; // fadeLen + warmUp .. 1
+                        const float t = remaining > fadeLen ? 0.0f : 1.0f - (float) remaining / (float) fadeLen;
+                        to[i] = from[i] + t * (to[i] - from[i]);
+                    }
                 }
                 fade -= k;
                 return;
@@ -81,7 +90,7 @@ namespace
         }
         void switchTo (bool toHi)
         {
-            mackie::MackieChannel& from = onHi ? *hi : *norm; mackie::MackieChannel& to = toHi ? *hi : *norm;
+            MackiePair& from = onHi ? *hi : *norm; MackiePair& to = toHi ? *hi : *norm;
             to.takeStateFrom (from);
             onHi = toHi; fade = warmUp + fadeLen; calm = 0;
             load = toHi ? load * costRatio : load / costRatio;
@@ -89,22 +98,23 @@ namespace
     };
     struct ColourVoice : ColourboxVoice
     {
-        mackie::ColourCircuit::Settings s; std::unique_ptr<mackie::ColourCircuit> ch;
-        ColourVoice (double rate, int model, int os, bool lite, double drive) { s.model = model; s.oversample = os; s.lite = lite; s.drive = drive; ch = std::make_unique<mackie::ColourCircuit> (rate, s); }
-        void setDrive (double d) override { s.drive = d; ch->setParams (s); }
-        void process (const float* in, float* out, int n) override { ch->process (in, out, n); }
-        double latencySamples() const override { return ch->latencySamples(); }
+        mackie::ColourCircuit::Settings s; std::unique_ptr<ColourPair> pair;
+        ColourVoice (double rate, int model, int os, bool lite, double drive, int channels) { s.model = model; s.oversample = os; s.lite = lite; s.drive = drive; pair = std::make_unique<ColourPair> (rate, s, channels); }
+        void setDrive (double d) override { s.drive = d; pair->setParams (s); }
+        void process (const float* const* in, float* const* out, int n) override { pair->process (in, out, n); }
+        double latencySamples() const override { return pair->latencySamples(); }
+        void setLive (bool l) override { pair->setLive (l); }
     };
 }
 
 // circuit: choice index (0 Mackie, then the colour circuits); quality: choice index (Lite, Eco, Normal, High)
-ColourboxVoice* ColourboxProcessor::makeVoice (double rate, int circuit, int quality, double drive, int maxBlock)
+ColourboxVoice* ColourboxProcessor::makeVoice (double rate, int circuit, int quality, double drive, int channels, int maxBlock)
 {
-    if (circuit == 0 && quality == 3) return new AdaptiveMackieVoice (rate, drive, maxBlock);
-    if (circuit == 0) return new MackieVoice (rate, qualityPreset[quality], drive);
+    if (circuit == 0 && quality == 3) return new AdaptiveMackieVoice (rate, drive, channels, maxBlock);
+    if (circuit == 0) return new MackieVoice (rate, qualityPreset[quality], drive, channels);
     // every setting keeps the 15-sample latency: 4x at High, 2x for Normal and Eco,
     // and Lite is the formula version at 4x
-    return new ColourVoice (rate, circuit - 1, quality == 3 ? 4 : 2, quality == 0, drive);
+    return new ColourVoice (rate, circuit - 1, quality == 3 ? 4 : 2, quality == 0, drive, channels);
 }
 
 ColourboxProcessor::~ColourboxProcessor()
@@ -130,9 +140,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout ColourboxProcessor::createLa
                 // the knob's 0-10 scale, the same on every circuit (the stored value is still 0-1)
                 return juce::String (v * 10.0f, 1);
             })));
-    // added after Drive: sessions saved before it load as High, the sound they had
+    // added after Drive: a state saved without it loads as Eco, the default, in a new instance
     layout.add (std::make_unique<juce::AudioParameterChoice> (
-        juce::ParameterID { "quality", 1 }, "Quality", juce::StringArray { "Lite", "Eco", "Normal", "High" }, 3));
+        juce::ParameterID { "quality", 1 }, "Quality", juce::StringArray { "Lite", "Eco", "Normal", "High" }, 1));
     // added after Quality: sessions saved before it load as the Mackie
     layout.add (std::make_unique<juce::AudioParameterChoice> (
         juce::ParameterID { "circuit", 1 }, "Circuit", circuitNames, 0));
@@ -157,9 +167,10 @@ void ColourboxProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     rate = sampleRate;
     builtQuality = qualityIndex(); builtCircuit = circuitIndex();
     drive = driveParam->load();
-    mono.assign ((size_t) juce::jmax (1, samplesPerBlock), 0.0f);
-    channel.reset (makeVoice (sampleRate, builtCircuit, builtQuality, drive, (int) mono.size()));
-    wet.assign (mono.size(), 0.0f); wetOld.assign (mono.size(), 0.0f);
+    numChannels = juce::jlimit (1, 2, getTotalNumInputChannels());
+    wet.setSize (numChannels, juce::jmax (1, samplesPerBlock)); wetOld.setSize (numChannels, wet.getNumSamples());
+    wet.clear(); wetOld.clear();
+    channel.reset (makeVoice (sampleRate, builtCircuit, builtQuality, drive, numChannels, wet.getNumSamples()));
     fadeLen = juce::jmax (1, (int) (0.02 * sampleRate)); // 20 ms crossfade on a Circuit or Quality change
     // every circuit and preset has the same latency (15 samples), so a change does not move it
     setLatencySamples ((int) std::ceil (channel->latencySamples()));
@@ -171,7 +182,7 @@ void ColourboxProcessor::timerCallback()
     delete retired.exchange (nullptr);
     const int qi = qualityIndex(), ci = circuitIndex();
     if ((qi == builtQuality && ci == builtCircuit) || rate <= 0 || incoming.load() != nullptr) return;
-    auto* fresh = makeVoice (rate, ci, qi, driveParam->load(), (int) mono.size()); // settles here, off the audio thread
+    auto* fresh = makeVoice (rate, ci, qi, driveParam->load(), numChannels, wet.getNumSamples()); // settles here, off the audio thread
     builtQuality = qi; builtCircuit = ci;
     delete incoming.exchange (fresh);
 }
@@ -179,9 +190,8 @@ void ColourboxProcessor::timerCallback()
 void ColourboxProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
 {
     juce::ScopedNoDenormals noDenormals;
-    const int numIn = getTotalNumInputChannels(), numOut = getTotalNumOutputChannels();
     const int n = buffer.getNumSamples();
-    if (channel == nullptr || numIn == 0) { buffer.clear(); return; }
+    if (channel == nullptr || buffer.getNumChannels() < numChannels) { buffer.clear(); return; }
 
     // the knob is read once per block and glides inside the core, as in the web page
     const double d = (double) driveParam->load();
@@ -202,32 +212,29 @@ void ColourboxProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::M
             fadePos = 0;
         }
 
-    // one channel strip is mono: average the inputs, run one circuit, copy to every output
-    const int chunk = (int) mono.size();
+    const int chunk = wet.getNumSamples();
     for (int start = 0; start < n; start += chunk)
     {
         const int len = juce::jmin (chunk, n - start);
-        for (int i = 0; i < len; i++) mono[(size_t) i] = 0.0f;
-        for (int c = 0; c < numIn; c++)
-        {
-            const float* in = buffer.getReadPointer (c, start);
-            for (int i = 0; i < len; i++) mono[(size_t) i] += in[i] / (float) numIn;
-        }
+        const float* in[2] = { buffer.getReadPointer (0, start), buffer.getReadPointer (numChannels - 1, start) };
         channel->setLive (! isNonRealtime());
-        channel->process (mono.data(), wet.data(), len);
+        channel->process (in, wet.getArrayOfWritePointers(), len);
         if (fadingOut)
         {
-            fadingOut->process (mono.data(), wetOld.data(), len);
-            for (int i = 0; i < len; i++)
+            fadingOut->process (in, wetOld.getArrayOfWritePointers(), len);
+            for (int c = 0; c < numChannels; c++)
             {
-                const float t = juce::jmin (1.0f, (float) (fadePos + i) / (float) fadeLen);
-                wet[(size_t) i] = wetOld[(size_t) i] + t * (wet[(size_t) i] - wetOld[(size_t) i]);
+                const float* from = wetOld.getReadPointer (c); float* to = wet.getWritePointer (c);
+                for (int i = 0; i < len; i++)
+                {
+                    const float t = juce::jmin (1.0f, (float) (fadePos + i) / (float) fadeLen);
+                    to[i] = from[i] + t * (to[i] - from[i]);
+                }
             }
             fadePos += len;
             if (fadePos >= fadeLen) retired.store (fadingOut.release()); // freed on the message thread
         }
-        for (int c = 0; c < numOut; c++)
-            juce::FloatVectorOperations::copy (buffer.getWritePointer (c, start), wet.data(), len);
+        for (int c = 0; c < numChannels; c++) buffer.copyFrom (c, start, wet, c, 0, len);
     }
 }
 

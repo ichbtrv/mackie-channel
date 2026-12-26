@@ -213,6 +213,13 @@ void ColourCircuit::setParams (const Settings& s)
     derive();
 }
 
+void ColourCircuit::copyStateFrom (const ColourCircuit& o)
+{
+    live (*this) = live (o); *P = *o.P;
+    ovs.copyStateFrom (o.ovs);
+    if (cir) cir->copyStateFrom (*o.cir);
+}
+
 void ColourCircuit::processLite (const float* input, float* output, int n)
 {
     const double target = p.drive; double* st = L.s; const Values& Pv = *P;

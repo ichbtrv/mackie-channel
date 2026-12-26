@@ -46,9 +46,12 @@ All optional. Only scripts and debugging use them.
 | `CIRCUIT` | Picks a circuit | `plugin/tools/` |
 | `DRIVES`, `VERBOSE` | Drive settings to measure; print every row | `quality.js` |
 | `AMP` | Test signal level in volts | `lin.js` |
-| `SR` | Sample rate of the raw input | `corerender` |
+| `SR` | Sample rate of the raw input | `corerender`, `jsrender.js` |
 | `VST3` | Path of the plugin to test. `nulltest.sh` sets it | `vst3null` |
 | `LIVE` | `1` runs the plugin as if played live | `vst3null` |
+| `RIGHT`, `OUT_RIGHT`, `CHANNELS`, `SWITCH` | The right channel's files, a mono bus, and changes in mid-stream | `vst3null` |
+| `MIXERS`, `SAMPLES`, `PARTS` | Run only part of the null test | `nulltest.sh` |
+| `BUILD`, `CONFIG` | Another build folder and configuration to test | `nulltest.sh` |
 | `COLOURBOX_READY_FILE` | File the editor writes once its picture is drawn | Plugin |
 
 ## Git hooks

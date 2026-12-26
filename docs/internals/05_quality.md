@@ -20,7 +20,7 @@ These are for the 1604-VLZ Pro:
 | Lite | A formula at 4x | under 1% | under 1% | Within 0.7 dB up to Drive 0.6, and 5.2 dB at full Drive |
 
 - **The CR1604-VLZ** is as close to its own High: octave bands within 0.03 dB at Normal, 0.09 dB at Eco, and for Lite 0.7 dB up to Drive 0.6 and 6.6 dB at full Drive. Set `MIXER=vlz`. Its CPU hasn't been measured on a quiet machine.
-- **CPU** is one core of an Apple M3, for one mono circuit in the C++ core at Drive 0.6. The saw is at 3.5 kHz.
+- **CPU** is one core of an Apple M3, for one mono circuit in the C++ core at Drive 0.6. The saw is at 3.5 kHz. A stereo track with different sides runs two circuits, so double it: at High, a bright one doesn't fit on one core.
 - **The difference** comes from `node tools/quality.js`, on the four bass samples at Drive 0 to 1. Pass it a config file to measure Lite; the format is at the top of the script.
 - **Bright, hard-driven sound costs most,** because the solver needs more steps while the op-amps hit their rails. You can't cap that without changing High's sound.
 - **Lite** is the line pad, the preamp gain with the gain leg's capacitor as a real one, a hard clip at the output amp's rail, and auto level.
@@ -42,7 +42,7 @@ The plugins run these at 4x in High, and at 2x in both Normal and Eco. Lite is a
 ## Constraints & traps
 
 - **Every setting has the same 15-sample delay.** Switching never moves a track, so keep it that way.
-- **The default depends on the surface.** The plugins start at High and `index.html` at Normal. `circuits.html` has no Quality control and always runs at Eco, which is 2x for every circuit. The core uses no oversampling unless you ask for it.
+- **The default depends on the surface.** The plugins start at Eco, on mono and stereo tracks alike, because stereo doubles the cost. `index.html` starts at Normal. `circuits.html` has no Quality control and always runs at Eco, which is 2x for every circuit. The core uses no oversampling unless you ask for it.
 - **The Mackie at Normal can drop out in a browser.** The CPU table above is for the C++ core, and the JS costs more. On a busy M3, Chrome kept up at Drive 0.3 but not from 0.6 up. Eco kept up at every Drive, so `circuits.html` uses it; `index.html` starts at Normal. To check, read `playbackStats` on the page's `AudioContext`; a Node render that is faster than real time doesn't prove it.
 
 ## Tried and dropped
