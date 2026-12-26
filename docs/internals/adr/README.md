@@ -60,4 +60,4 @@ What gets easier, what gets harder, and what this rules out.
 
 List each one as a link with its status.
 
-- [0001. Web toolchain](./0001-web-toolchain.md): `proposed`
+- [0001. Web toolchain](./0001-web-toolchain.md): `accepted`

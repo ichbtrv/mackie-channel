@@ -1,7 +1,7 @@
 ---
 description: Build the web app with Vite and npm, bundle the AudioWorklet from ES modules, run the TypeScript cores directly in Node, and share one solver.
 issue: https://github.com/ichbtrv/mackie-channel/issues/8
-status: proposed
+status: accepted
 last_updated: 2026-12-26
 ---
 
