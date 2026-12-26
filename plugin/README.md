@@ -1,6 +1,6 @@
 # Colourbox (VST3)
 
-The circuit models in `../mackie-channel-core.js` and `../colour-circuits-core.js` as a VST3 effect. This page is for building and changing the plugin. To use it, read the [user guide](../docs/user/README.md).
+The circuit models in `../mackie-channel-core.js` and `../colour-circuits-core.js` as a VST3 effect. The Mackie is a [1604-VLZ Pro](../docs/internals/04_circuits.md#which-mixer-this-is). This page is for building and changing the plugin. To use it, read the [user guide](../docs/user/README.md).
 
 ## Build
 

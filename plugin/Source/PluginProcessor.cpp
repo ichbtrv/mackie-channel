@@ -14,7 +14,7 @@ ColourboxProcessor::ColourboxProcessor()
     circuitParam = apvts.getRawParameterValue ("circuit");
 }
 
-const juce::StringArray ColourboxProcessor::circuitNames { "Mackie", "Tube Screamer", "Fuzz Face", "Tweed Champ" };
+const juce::StringArray ColourboxProcessor::circuitNames { "Mackie 1604-VLZ Pro", "Tube Screamer", "Fuzz Face", "Tweed Champ" };
 
 namespace
 {

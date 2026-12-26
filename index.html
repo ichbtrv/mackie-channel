@@ -115,7 +115,7 @@ select { font: 13px var(--f-body); background: var(--card); color: var(--ink); b
 
 <div class="wrap">
   <section class="strip" aria-label="Channel strip">
-    <header><h1>CR1604-VLZ · Ch 1</h1><span><a href="https://github.com/johnnyhawk02/mackie-channel" style="color:inherit">source</a></span></header>
+    <header><h1>1604-VLZ Pro · Ch 1</h1><span><a href="https://github.com/johnnyhawk02/mackie-channel" style="color:inherit">source</a></span></header>
 
     <div class="knob-area" id="knob" role="slider" tabindex="0" aria-label="Drive (trim)" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
       <svg viewBox="0 0 236 236" aria-hidden="true">
@@ -176,7 +176,7 @@ select { font: 13px var(--f-body); background: var(--card); color: var(--ink); b
     <section class="card">
       <details>
         <summary>What is modelled</summary>
-        <p>Every stage is a netlist of the parts on the schematic, solved sample by sample as a nonlinear circuit (nodal analysis with Newton iteration). Nothing is a waveshaper: clipping, rail sticking and recovery come out of the transistors and op-amps.</p>
+        <p>Every stage is a netlist of the parts in one input channel of a Mackie 1604-VLZ Pro, solved sample by sample as a nonlinear circuit (nodal analysis with Newton iteration). Nothing is a waveshaper: clipping, rail sticking and recovery come out of the transistors and op-amps. The wiring of the preamp's gain leg (C1, trim, R1) has not been checked against a Pro schematic.</p>
         <ol>
           <li><b>Line jack J68</b>: C142/C126, 5K62 series (R220/R212), 1K50 shunt (R197/R168) and the phantom feed resistors R523/R524, a −14.9 dB pad, driven unbalanced.</li>
           <li><b>Preamp</b>: Q24/Q8 2SA1084 input pair (Ebers-Moll with Early effect), Q63/Q64/Q80 MMBT4403 current sources and reference, D80 1N4148 bias string, servo amps U17A/U25A, and the gain leg C1 1000 µF + trim + R1 3.32 Ω.</li>
@@ -185,7 +185,7 @@ select { font: 13px var(--f-body); background: var(--card); color: var(--ink); b
           <li><b>EQ</b>: the full mid (U101A/B with R120/R121 and C114/C115) and the hi/low Baxandall around U105A, set flat.</li>
           <li><b>Fader at U</b>: R107 wiper into U103A, gain 1 + 1K1/510.</li>
         </ol>
-        <p>Op-amps are a macromodel built from datasheet figures: gain-bandwidth, open-loop gain, output swing and output resistance. Values that are not in the manual or a datasheet are stated as assumptions in the README: the 2SA1084 saturation current, the trim pot's taper, the op-amp output resistance, and 0 dBFS = +18 dBu. Parts whose effect is above 90 kHz (small compensation caps, L1) are left out. Quality picks how hard the model works. High runs the whole circuit at 4x oversampling, as the offline renders do; Normal at 3x and Eco at 2x, which use less CPU but alias more on bright, heavily driven sounds. Lite is not the circuit: it is a formula of the preamp's gain, the C1 bass shelf and the U33A rail clip. It is about 100 times cheaper and close at low and mid Drive, but not at full Drive.</p>
+        <p>Op-amps are a macromodel built from datasheet figures: gain-bandwidth, open-loop gain, output swing and output resistance. Values that are not in the Pro service manual or a datasheet are stated as assumptions in the README: the 2SA1084 saturation current, the trim pot's taper, the op-amp output resistance, and 0 dBFS = +18 dBu. Parts whose effect is above 90 kHz (small compensation caps, L1) are left out. Quality picks how hard the model works. High runs the whole circuit at 4x oversampling, as the offline renders do; Normal at 3x and Eco at 2x, which use less CPU but alias more on bright, heavily driven sounds. Lite is not the circuit: it is a formula of the preamp's gain, the C1 bass shelf and the U33A rail clip. It is about 100 times cheaper and close at low and mid Drive, but not at full Drive.</p>
       </details>
     </section>
   </div>

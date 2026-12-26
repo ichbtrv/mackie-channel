@@ -11,14 +11,14 @@ Each circuit is a netlist of real parts, solved for every oversampled sample. Th
 
 ## Which mixer this is
 
-The Mackie circuit is a **1604-VLZ Pro**, although the code and pages call it CR1604-VLZ.
+The Mackie circuit is a **1604-VLZ Pro**, not the earlier CR1604-VLZ.
 
-- **Evidence for the Pro:** the parts we checked match the parts lists in the Pro service manual, for boards 055-219-00 rev B and 055-220-00 rev A.
-- **Evidence against the CR1604-VLZ:** its schematic shows a different preamp, with one NJM4560 op-amp and a 5K trim. The lo cut, EQ and fader are the same on both mixers.
-- **Not checked:** the wiring of the Pro preamp. The Pro service manual we have contains parts lists but no schematic.
+- **Evidence for the Pro:** the parts we checked match the parts lists in the Pro service manual, for boards 055-219-00 rev B and 055-220-00 rev A. The pod board, which is the preamp except its gain leg, also matches its schematic there in parts and connections: drawing 990-219-00 rev B, sheet 1, channels 1 and 2.
+- **Evidence against the CR1604-VLZ:** its schematic shows a different preamp, with one NJM4560 op-amp and a 5K trim. The lo cut, EQ and fader are the same on both mixers. Don't go by the title block of the Pro's pod board sheet, which says "CR1604 VLZ" under a "1604 VLZ PRO SERVICE MANUAL" header.
+- **Not checked:** the wiring of the gain leg on the main board: TRIM R162, R1, C1 and L1. Its values come from the parts list.
 - **Doesn't match:** at full Drive the calculated line gain is 49 dB, and the Pro owner's manual gives 45 dB. The minimum, about −15 dB, agrees.
 
-The name is tracked in [#2](https://github.com/ichbtrv/mackie-channel/issues/2), and the preamp and its gain in [#4](https://github.com/ichbtrv/mackie-channel/issues/4).
+The preamp and its gain are tracked in [#4](https://github.com/ichbtrv/mackie-channel/issues/4).
 
 ## How a circuit is solved
 

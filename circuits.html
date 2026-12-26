@@ -169,7 +169,7 @@ select { font: 13px var(--f-body); background: var(--card); color: var(--ink); b
         <summary>What is modelled</summary>
         <p>Each circuit is a netlist of the real parts, solved sample by sample with the same nonlinear circuit solver as the Mackie channel. Nothing is a waveshaper. Auto level keeps the loudness about where the dry signal was, so you can switch circuits and compare tone rather than volume.</p>
         <ol>
-          <li><b>Mackie CR1604-VLZ</b>: the existing channel model, unchanged.</li>
+          <li><b>Mackie 1604-VLZ Pro</b>: the existing channel model, unchanged. The wiring of its preamp's gain leg has not been checked against a Pro schematic.</li>
           <li><b>Tube Screamer (TS808)</b>: 2SC1815 input buffer, JRC4558 non-inverting clipper with 1N914 diodes in the feedback, the 4K7 + 47 nF high-pass that gives the mid hump, tone stage at noon, output buffer. Drive is the 500K DRIVE pot.</li>
           <li><b>Fuzz Face</b>: two AC128 germanium PNPs on 9 V positive ground, 100K DC feedback, 1K FUZZ pot with its 20 µF cap, fed from a passive pickup through a 250K volume pot. Drive turns the FUZZ pot and the guitar volume up together, which is how a Fuzz Face cleans up and breaks up.</li>
           <li><b>Tweed Champ (Fender 5F1 preamp)</b>: two 12AX7 triode stages (Koren model with grid current) on 250 V, 100K plates, 1K5 cathodes, the 1M VOLUME pot between them, into the 6V6 grid with its grid-current clamp. Drive is the VOLUME pot. The 6V6 power stage and output transformer are not modelled.</li>
@@ -190,7 +190,7 @@ select { font: 13px var(--f-body); background: var(--card); color: var(--ink); b
     ['Aura Bass', 'samples/aura-bass-9b.wav'], ['Beta Bass', 'samples/beta-bass-11a.wav'],
   ];
   const CIRCUITS = [
-    ['mackie', 'Mackie', 'Mackie CR1604-VLZ channel: discrete preamp and op-amps.', 'channel TRIM'],
+    ['mackie', 'Mackie', 'Mackie 1604-VLZ Pro channel: discrete preamp and op-amps.', 'channel TRIM'],
     ['ts808', 'Tube Screamer', CC.CIRCUITS.ts808.desc, 'DRIVE pot, 500K'],
     ['fuzz', 'Fuzz Face', CC.CIRCUITS.fuzz.desc, 'FUZZ pot + guitar volume'],
     ['tweed', 'Tweed Champ', CC.CIRCUITS.tweed.desc, 'VOLUME pot, 1M'],
