@@ -90,5 +90,5 @@ target_link_libraries(corerender PRIVATE MackieCore)
 
 juce_add_console_app(vst3null PRODUCT_NAME "vst3null")
 target_sources(vst3null PRIVATE tools/vst3null.cpp)
-target_compile_definitions(vst3null PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_PLUGINHOST_VST3=1)
+target_compile_definitions(vst3null PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_PLUGINHOST_VST3=1 JUCE_MODAL_LOOPS_PERMITTED=1)
 target_link_libraries(vst3null PRIVATE juce::juce_audio_processors juce::juce_recommended_config_flags)

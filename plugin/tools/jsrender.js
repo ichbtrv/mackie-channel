@@ -1,6 +1,7 @@
 // JS reference for the null tests: the same steps as ../../tools/render.js,
 // but raw float32 out (no 16-bit rounding) and the mono input saved too.
-//   node jsrender.js in.wav in.f32 out.f32 <drive> [oversample=4 | lite | eco | normal | high] [block] [drive2 at-sample]
+//   node jsrender.js in.wav|in.f32 in.f32 out.f32 <drive> [oversample=4 | lite | eco | normal | high] [block] [drive2 at-sample]
+// A .wav is averaged to mono. A .f32 is one channel, at SR (default 44100).
 // MIXER=vlz renders the CR1604-VLZ instead of the 1604-VLZ Pro.
 // CIRCUIT=ts808|fuzz|tweed renders that colour circuit instead (oversample a number, or lite).
 const fs = require('fs');
@@ -8,7 +9,8 @@ const { MackieChannel } = require('../../mackie-channel-core.js');
 const { ColourCircuit } = require('../../colour-circuits-core.js');
 const { readWav } = require('../../tools/wav.js');
 const [,, inp, inRaw, outRaw, drive, os = '4', block, drive2, at] = process.argv;
-const w = readWav(inp);
+const rawIn = (f) => { const b = fs.readFileSync(f); return { sr: +(process.env.SR || 44100), chans: [new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length))] }; };
+const w = inp.endsWith('.f32') ? rawIn(inp) : readWav(inp);
 const n = w.chans[0].length, x = new Float32Array(n);
 for (let i = 0; i < n; i++) { let s = 0; for (const c of w.chans) s += c[i]; x[i] = s / w.chans.length; }
 fs.writeFileSync(inRaw, Buffer.from(x.buffer));
