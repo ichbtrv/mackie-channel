@@ -1,5 +1,6 @@
-// C++ twin of mackie-channel-core.ts. Every function below is the JS function
-// of the same name, translated statement by statement. Keep them in step.
+// C++ twin of circuit-solver.ts and mackie-channel-core.ts. Every function
+// below is the JS function of the same name, translated statement by
+// statement. Keep them in step.
 #include "MackieChannelCore.h"
 #include "JsMath.h"
 #include "OversamplerTaps.h"

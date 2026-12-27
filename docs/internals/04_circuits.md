@@ -27,9 +27,9 @@ There are two, and each has its own plugin. They differ only in the preamp: the 
 
 ## How a circuit is solved
 
-- **Solver:** nodal analysis reduced to the nonlinear ports (the K-method, or DK form). Newton iteration uses SPICE junction limiting, and splits the step into smaller ones when it doesn't converge.
+- **Solver:** every circuit uses [`circuit-solver.ts`](../../circuit-solver.ts). It is nodal analysis reduced to the nonlinear ports (the K-method, or DK form). Newton iteration uses SPICE junction limiting, and splits the step into smaller ones when it doesn't converge.
 - **Capacitors:** the trapezoidal rule, or backward Euler for parts far above the audio band.
-- **Transistors:** the Ebers-Moll transport model with Early effect. **Diodes:** Shockley.
+- **Transistors:** the Ebers-Moll transport model with Early effect. **Diodes:** Shockley. **Triodes:** Koren's plate-current model, with a smooth diode for grid conduction.
 - **Op-amps:** a macromodel with gain-bandwidth, open-loop gain, output swing and output resistance.
 - **Starting point:** the supplies ramp up from zero, like switching the desk on.
 

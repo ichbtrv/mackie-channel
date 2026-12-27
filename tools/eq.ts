@@ -1,9 +1,10 @@
 // frequency response of stage B (EQ) for given pot settings
+import { Circuit } from '../circuit-solver.ts';
 import * as core from '../mackie-channel-core.ts';
 const fs = 96000, T = 1 / fs;
 function resp(P: core.StageBValues, freqs: number[]) {
   return freqs.map((f) => {
-    const c = new core.Circuit(core.stageB(P), T); const u = new Float64Array([0, 16, -16]); c.settle(u, T);
+    const c = new Circuit(core.stageB(P), T); const u = new Float64Array([0, 16, -16]); c.settle(u, T);
     const N = Math.max(9600, Math.round(fs * 20 / f)); let re = 0, im = 0, cnt = 0;
     const o = c.outNames.indexOf('post');
     for (let n = 0; n < N; n++) { u[0] = 0.1 * Math.sin(2 * Math.PI * f * n / fs); c.step(u); if (n >= N / 2) { re += c.y[o] * Math.cos(2 * Math.PI * f * n / fs); im += c.y[o] * Math.sin(2 * Math.PI * f * n / fs); cnt++; } }

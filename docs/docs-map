@@ -12,6 +12,7 @@
 #   src/server/* docs/internals/04_server.md
 #   migrations/* docs/internals/05_database.md
 #   .github/workflows/* docs/operations/01_release.md
+circuit-solver.ts docs/internals/04_circuits.md
 mackie-channel-core.ts docs/internals/04_circuits.md
 colour-circuits-core.ts docs/internals/04_circuits.md
 tools/quality.ts docs/internals/05_quality.md

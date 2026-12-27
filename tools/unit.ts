@@ -1,8 +1,8 @@
-import * as core from '../mackie-channel-core.ts';
-const { Netlist, Circuit, MODELS } = core;
+import { Circuit, Netlist } from '../circuit-solver.ts';
+import { MODELS } from '../mackie-channel-core.ts';
 const T = 1 / 88200;
 // 1) inverting amp gain -2
-let n = new Netlist(); n.V('in', 'I'); n.R('I', 'N', 10000); n.R('O', 'N', 20000); n.U('U', '0', 'N', 'O', 'NJM4560', 16, -16); n.out('o', 'O');
+let n = new Netlist(); n.V('in', 'I'); n.R('I', 'N', 10000); n.R('O', 'N', 20000); n.U('U', '0', 'N', 'O', MODELS.NJM4560, 16, -16); n.out('o', 'O');
 let c = new Circuit(n, T); c.settle(new Float64Array([1]), T); const settled = c.iters; c.step(new Float64Array([1])); console.log('inv amp in=1 ->', c.y[0], 'its', c.iters - settled);
 c.settle(new Float64Array([10]), T); console.log('inv amp in=10 ->', c.y[0]);
 // 2) PNP with emitter resistor

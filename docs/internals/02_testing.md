@@ -26,7 +26,7 @@ The Mackie scripts measure the 1604-VLZ Pro. Set `MIXER=vlz` for the CR1604-VLZ,
 
 ## What to test
 
-- **A change to a JS core:** the scripts above for that core, before and after. Then port it to the C++ twin and run the null test.
+- **A change to a JS core:** the scripts above for that core, before and after. For the shared solver, run them for both cores. Then port it to the C++ twin and run the null test.
 - **A change to the C++ only:** the null test. Every line should read `residual peak -inf` and `identical 100.00%`, apart from the `rejoin right` and `rejoin switch` lines and the known differences in the [plugin README](../../plugin/README.md#null-test).
 - **A change meant only for speed:** the output must stay the same. Compare the [render hashes](#render-hashes) from before and after, not just the measurements.
 - **A page or worklet change:** open the page with `pnpm dev`, and again from `pnpm build` and `pnpm preview`, and play a sample. The dev server doesn't bundle the worklet, so it can work there and fail in the build. Nothing automated covers how the pages behave.

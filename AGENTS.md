@@ -23,7 +23,7 @@ A new feature lands in both, together: sound changes and controls alike.
 
 Top-level folders only. Update this list when you add, move or remove one.
 
-- Root — the two JS cores, the two web pages with their worklets, and the Vite build. Read [`01_architecture.md`](./docs/internals/01_architecture.md) first.
+- Root — the two JS cores and the solver they share, the two web pages with their worklets, and the Vite build. Read [`01_architecture.md`](./docs/internals/01_architecture.md) first.
 - `plugin/` — the two Colourbox VST3s, with the C++ twins of the cores. Read [`plugin/README.md`](./plugin/README.md) first.
 - `tools/` — Node scripts that render and measure the JS cores. See [`03_scripts.md`](./docs/internals/03_scripts.md).
 - `samples/` — the four bass samples that every measurement uses.
@@ -65,7 +65,7 @@ Local git hooks in `.githooks/` enforce these. They are managed by `init-bruv`; 
 The most common defect is a change that works on the path you tested and is missing everywhere else. Before calling work done, walk this list and say which entries applied:
 
 - **Entry points.** `index.html`, `circuits.html`, the plugin's Circuit, Drive and Quality controls, the render scripts, and the core API options.
-- **Both languages.** A change to a JS core also goes into its C++ twin in `plugin/Source/`. Shared logic lives in the cores, never in a page or the plugin editor.
+- **Both languages.** A change to a JS core or the shared solver also goes into its C++ twin in `plugin/Source/`. Shared logic lives in the cores, never in a page or the plugin editor.
 - **Measured tables.** A change to a circuit's gain also means new auto-level tables, in both languages.
 - **Reverse states.** Every way in needs a way out and a way to see it (enable/disable, open/close). A one-way door is a bug.
 - **Docs.** Check whether the change makes existing guidance inaccurate. See [Documentation](#documentation).
@@ -94,7 +94,7 @@ See [`docs/operations/00_development.md`](./docs/operations/00_development.md) f
 
 ## Verifying
 
-- After a JS core change, run `node tools/unit.ts`, `node tools/test.ts` and `node tools/quality.ts` before and after it. For the colour circuits, run `node tools/colour-thd.ts`. After any TypeScript change, run `pnpm typecheck`, the only one of these that CI runs.
+- After a JS core change, run `node tools/unit.ts`, `node tools/test.ts` and `node tools/quality.ts` before and after it. For the colour circuits, run `node tools/colour-thd.ts`. A change to `circuit-solver.ts` reaches every circuit, so run them all. After any TypeScript change, run `pnpm typecheck`, the only one of these that CI runs.
 - These scripts exit 0 even when the numbers are wrong. Compare the output yourself.
 - After a page or worklet change, run `pnpm build`, then play a sample on both pages.
 - After a plugin or C++ change, build both plugins and run `plugin/tools/nulltest.sh`. If you can't build it, say so.
