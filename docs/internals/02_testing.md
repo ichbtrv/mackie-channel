@@ -4,13 +4,13 @@ description: What to test, how to prove a fix, and which commands to run.
 
 # Testing
 
-There is no test runner or linter. CI runs the type check and builds the pages. The other checks are scripts that print measurements. **Apart from `taps.ts`, they exit 0 whatever the numbers say** (`nulltest.sh` fails only on its `rejoin` check, and `render-hash.ts` only on a missing sample, an error in a core, or NaN or Infinity in the output), so read the output and compare it with a run from before your change.
+There is no test runner or linter. CI runs the type check and builds the web app. The other checks are scripts that print measurements. **Apart from `taps.ts`, they exit 0 whatever the numbers say** (`nulltest.sh` fails only on its `rejoin` check, and `render-hash.ts` only on a missing sample, an error in a core, or NaN or Infinity in the output), so read the output and compare it with a run from before your change.
 
 ## Commands
 
 | Command | Use it for |
 | --- | --- |
-| `pnpm typecheck` | A wrong option, Quality, mixer, circuit or part name, and a core that uses a DOM or Node API. Needs `pnpm install`. It doesn't read the scripts inside `index.html` and `circuits.html` |
+| `pnpm typecheck` | A wrong option, Quality, mixer, circuit or part name, and a core that uses a DOM or Node API. It covers the web app too. Needs `pnpm install` |
 | `node tools/unit.ts` | The solver on tiny circuits: an inverting amp and a PNP bias point. The PNP reads 0.76 V, although the script says to expect about 0.65 |
 | `node tools/test.ts` | Mackie gain against theory, and distortion, at several Drive settings. Gain falls short of theory where the signal clips |
 | `node tools/eq.ts` | EQ and lo cut frequency response |
@@ -29,7 +29,7 @@ The Mackie scripts measure the 1604-VLZ Pro. Set `MIXER=vlz` for the CR1604-VLZ,
 - **A change to a JS core:** the scripts above for that core, before and after. For the shared solver, run them for both cores. Then port it to the C++ twin and run the null test.
 - **A change to the C++ only:** the null test. Every line should read `residual peak -inf` and `identical 100.00%`, apart from the `rejoin right` and `rejoin switch` lines and the known differences in the [plugin README](../../plugin/README.md#null-test).
 - **A change meant only for speed:** the output must stay the same. Compare the [render hashes](#render-hashes) from before and after, not just the measurements.
-- **A page or worklet change:** open the page with `pnpm dev`, and again from `pnpm build` and `pnpm preview`, and play a sample. The dev server doesn't bundle the worklet, so it can work there and fail in the build. Nothing automated covers how the pages behave.
+- **A web app or worklet change:** open the page with `pnpm dev`, and again from `pnpm build` and `pnpm preview`, and play a sample. The dev server doesn't bundle the worklet, so it can work there and fail in the build. Nothing automated covers how the app behaves. Also turn the knob in Firefox, letting go outside the window: it doesn't always report the release.
 
 ## Render hashes
 
@@ -59,7 +59,7 @@ No sleeps or polling. The cores are synchronous: `process()` returns finished ou
 
 ## Fixtures & test data
 
-- `samples/` holds the four bass samples that the scripts, the null test and both pages use. The auto-level tables were measured on them, so replacing one makes the tables stale.
+- `samples/` holds the four bass samples that the scripts, the null test and the web app use. The auto-level tables were measured on them, so replacing one makes the tables stale.
 - `renders/` holds committed output for listening. No script reads it. Refresh it with [`tools/render.ts`](../../tools/render.ts) and [`tools/colour-render.ts`](../../tools/colour-render.ts).
 
 ## Related

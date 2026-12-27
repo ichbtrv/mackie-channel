@@ -6,14 +6,14 @@ description: How to install, run and troubleshoot the project locally.
 
 ## Prerequisites
 
-- **Web pages:** Node, a browser and [pnpm](https://pnpm.io/installation). pnpm switches itself to the version in `package.json`.
+- **Web app:** Node, a browser and [pnpm](https://pnpm.io/installation). pnpm switches itself to the version in `package.json`.
 - **Scripts:** Node 24.12 or newer. The null test needs [the version it was matched to](../../plugin/README.md#constraints--traps).
 - **Plugin:** macOS on Apple silicon, CMake 3.22 or newer, a C++17 compiler and JUCE 8.0.10 in `~/Developer/Plugins/JUCE`.
 - **Plugin picture:** Python 3, only to rebuild it.
 
 ## Install
 
-Only the web pages and the type check need this:
+Only the web app and the type check need this:
 
 ```sh
 pnpm install
@@ -25,12 +25,7 @@ pnpm install
 pnpm dev
 ```
 
-| Page | URL |
-| --- | --- |
-| Mackie channel | `http://localhost:5173/` |
-| Colour circuits | `http://localhost:5173/circuits.html` |
-
-If that port is taken, Vite uses the next one and prints it. Opening the HTML files directly, or serving the repo root with another server, doesn't work.
+Open `http://localhost:5173/`. If that port is taken, Vite uses the next one and prints it. Opening `index.html` directly, or serving the repo root with another server, doesn't work.
 
 `pnpm build` writes the site to `dist/`, and `pnpm preview` serves it. [`pages.yml`](../../.github/workflows/pages.yml) builds every pull request, and deploys `main` to GitHub Pages.
 
@@ -38,7 +33,7 @@ To build the plugins, follow the [plugin README](../../plugin/README.md#build). 
 
 ## Sample audio
 
-The four WAV files in `samples/` are committed and load from the buttons on each page. You can also drop your own file on a page; it stays in the browser.
+The four WAV files in `samples/` are committed and load from the buttons on the page. You can also open or drop your own file; it stays in the browser.
 
 ## Environment variables
 
@@ -73,7 +68,7 @@ This turns off any hooks you already have in `.git/hooks`. To keep those, run `i
 ## Troubleshooting
 
 - **The page says the circuit didn't load.** The message holds the browser's reason. Browsers offer AudioWorklet only over HTTPS or on `localhost`, so plain HTTP from another device doesn't work.
-- **The buttons on a page do nothing.** It was opened as a local file or from another server. Run `pnpm dev`.
+- **The page is blank.** It was opened as a local file or from another server. Run `pnpm dev`.
 - **CMake can't find JUCE.** Pass `-DJUCE_DIR=/path/to/JUCE`.
 - **The null test shows a residual after a JS change.** The C++ twin is missing the change, or the plugin wasn't rebuilt.
-- **The browser drops out at high Drive.** Pick a lower Quality on `index.html`. `circuits.html` has no Quality control, so lower Drive there or pick another circuit: the Mackie costs the most. Bright, hard-driven audio costs the most CPU.
+- **The browser drops out at high Drive.** Pick a lower Quality, lower Drive, or pick another circuit: the Mackies cost the most, and only they have a Quality control. Bright, hard-driven audio costs the most CPU.

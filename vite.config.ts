@@ -1,10 +1,8 @@
-import { resolve } from 'node:path';
+import tailwindcss from '@tailwindcss/vite';
+import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
   base: './', // so the build works under any path, such as /mackie-channel/
-  input: {
-    main: resolve(import.meta.dirname, 'index.html'),
-    circuits: resolve(import.meta.dirname, 'circuits.html'),
-  },
+  plugins: [react(), tailwindcss()],
 });
