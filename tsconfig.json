@@ -4,7 +4,8 @@
     "strict": true,
     "target": "esnext",
     "lib": ["esnext", "dom"],
-    "types": ["node"],
+    "types": ["node", "vite/client"],
+    "jsx": "react-jsx",
     "module": "nodenext", // imports must name the file, .ts included, as Node needs
     "allowImportingTsExtensions": true,
     "erasableSyntaxOnly": true,
@@ -12,5 +13,5 @@
     "isolatedModules": true,
     "skipLibCheck": true
   },
-  "include": ["*.ts", "tools", "plugin/tools"]
+  "include": ["*.ts", "src", "tools", "plugin/tools"]
 }

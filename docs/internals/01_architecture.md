@@ -4,7 +4,7 @@ description: The main components, how they fit together, and the decisions behin
 
 # Architecture
 
-Two TypeScript circuit-simulation cores that share one solver, with no dependencies. Two web pages, a set of Node scripts and, through C++ twins, a VST3 plugin all run the same models.
+Two TypeScript circuit-simulation cores that share one solver, with no dependencies. A web app, a set of Node scripts and, through C++ twins, a VST3 plugin all run the same models.
 
 ## Overview
 
@@ -12,7 +12,7 @@ A core describes each circuit as a netlist of real parts, and the solver solves 
 
 ```mermaid
 flowchart LR
-  Solver[Shared solver] --> JS[JS cores] --> Web[Web pages]
+  Solver[Shared solver] --> JS[JS cores] --> Web[Web app]
   JS --> Tools[Node scripts]
   JS -. ported by hand .-> CPP[C++ twins]
   CPP --> VST[Colourbox VLZ and VLZ Pro VST3s]
@@ -26,11 +26,11 @@ flowchart LR
 
 [`mackie-channel-core.ts`](../../mackie-channel-core.ts) and [`colour-circuits-core.ts`](../../colour-circuits-core.ts) own the sound: netlists, oversampling, auto level and Quality presets. [`circuit-solver.ts`](../../circuit-solver.ts) solves the netlists of both. All three may import only each other. They must not touch the DOM, Web Audio or Node APIs, and `pnpm typecheck` fails if they do.
 
-### Web pages
+### Web app
 
-[`index.html`](../../index.html) (the two Mackies) and [`circuits.html`](../../circuits.html) (every circuit) own the controls, playback, meters and scope. They hold no DSP. Vite serves and builds them, and each push to `main` deploys them to GitHub Pages. Why it is built this way is in [ADR 0001](./adr/0001-web-toolchain.md).
+[`src/`](../../src/app.tsx) is one React page with every circuit. It owns the controls, playback, meters and scope, and holds no DSP: its readouts come from a core's `info()`. Vite serves and builds it, and each push to `main` deploys it to GitHub Pages. Why it is built this way is in [ADR 0001](./adr/0001-web-toolchain.md).
 
-Each page has a worklet file, [`mackie-channel-worklet.ts`](../../mackie-channel-worklet.ts) or [`colour-circuits-worklet.ts`](../../colour-circuits-worklet.ts), which runs the cores on the audio. [`worklet-node.ts`](../../worklet-node.ts) loads it.
+[`player.ts`](../../src/player.ts) owns the settings, the audio graph and what is playing. React reads its state and never holds a copy. [`circuit-worklet.ts`](../../src/circuit-worklet.ts) runs the cores on the audio, and crossfades when the circuit or Quality changes. [`worklet-node.ts`](../../src/worklet-node.ts) loads it.
 
 ### C++ twins
 
@@ -46,10 +46,10 @@ Each page has a worklet file, [`mackie-channel-worklet.ts`](../../mackie-channel
 
 ## Data flow
 
-1. One core takes one channel. The plugin gives left and right a core each. The pages and scripts average the input to mono.
+1. One core takes one channel. The plugin gives left and right a core each. The web app and scripts average the input to mono.
 2. The core scales samples to volts, upsamples, and steps stage A, then B, then C. Each stage's op-amp output drives the next as a voltage source.
 3. It downsamples and applies the auto-level gain.
-4. The plugin sends each result to its own side. The pages send the mono result to both.
+4. The plugin sends each result to its own side. The web app sends the mono result to both.
 
 In the browser this runs in an AudioWorklet. There is no fallback: if the worklet can't load, the page says why.
 

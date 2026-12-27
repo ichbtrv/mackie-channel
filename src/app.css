@@ -1,0 +1,89 @@
+@import 'tailwindcss';
+
+@theme {
+  --spacing: 1px;
+
+  --color-*: initial;
+  --color-ground: #000;
+  --color-accent: #ffa529;
+  --color-on-accent: #000;
+  --color-strong: #fff;
+  --color-label: #8e8e8e;
+  --color-off: #767676;
+  --color-line-control: #606060;
+  --color-line-faint: #1c1c1c;
+  --color-empty: #0a0d0a;
+
+  --font-*: initial;
+  --font-sans: 'Inter', 'Helvetica Neue', Arial, sans-serif;
+  --text-*: initial;
+  --text-base: 14px;
+  --text-base--line-height: 20px;
+  --text-large: 28px;
+  --text-large--line-height: 30px;
+  --text-large--letter-spacing: -0.3px;
+  --text-large--font-weight: 200;
+
+  --container-*: initial;
+  --container-four: 476px;
+  --container-eight: 960px;
+}
+
+/* One accent per circuit, each at least 7:1 on black. Without this block every circuit uses --color-accent. */
+@layer base {
+  [data-circuit='vlz'] { --color-accent: #5cc8ff; }
+  [data-circuit='ts808'] { --color-accent: #5fdc7a; }
+  [data-circuit='fuzz'] { --color-accent: #ff8fc0; }
+  [data-circuit='tweed'] { --color-accent: #f2e96b; }
+}
+
+@font-face {
+  font-family: 'Inter';
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('/fonts/inter-latin.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Inter';
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('/fonts/inter-greek.woff2') format('woff2');
+  unicode-range: U+370-3FF;
+}
+
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+
+  body {
+    @apply bg-ground text-base text-label tabular-nums;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-accent;
+  }
+}
+
+@utility app-wide {
+  --color-accent: var(--color-strong);
+}
+
+@utility hit-area {
+  position: relative;
+  cursor: pointer;
+  touch-action: manipulation;
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: -3px 0;
+  }
+
+  @media (pointer: coarse) {
+    &::before {
+      inset: -14px 0;
+    }
+  }
+}

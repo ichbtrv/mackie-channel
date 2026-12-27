@@ -62,7 +62,7 @@ The rest, on both:
 
 The CR1604-VLZ preamp's gain, by hand, is 3920 × (2 / Rg + 1 / 2490), where Rg is the trim plus R108. After the line pad that runs from −10.2 to 44.3 dB.
 
-The pages and the plugins use the line input with the EQ centred, the lo cut off and the fader at U. The mic input and the other controls are only in the core.
+The web app and the plugins use the line input with the EQ centred, the lo cut off and the fader at U. The mic input and the other controls are only in the core.
 
 ### The Pro's maximum gain
 

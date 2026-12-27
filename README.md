@@ -8,7 +8,7 @@ Clipping, asymmetry and recovery come from solving the circuit for every sample,
 
 ## Try it
 
-- **In a browser:** [the Mackie channels](https://johnnyhawk02.github.io/mackie-channel/) or [every circuit](https://johnnyhawk02.github.io/mackie-channel/circuits.html). These demos are hosted by the upstream project, so they can differ from this repo.
+- **In a browser:** [every circuit on one page](https://ichbtrv.github.io/mackie-channel/).
 - **In a DAW:** Colourbox VLZ and Colourbox VLZ Pro, two VST3 plugins for Macs with Apple silicon, one per mixer. Start with the [user guide](docs/user/README.md).
 - **From this repo:** with Node and [pnpm](https://pnpm.io/installation) installed, run this and open the address it prints.
 

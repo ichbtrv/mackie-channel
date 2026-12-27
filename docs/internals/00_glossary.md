@@ -15,7 +15,7 @@ Shared vocabulary for mackie-channel. One line per term. This is not a feature i
 - **Circuit** — which model the plugin runs: Mackie, Tube Screamer, Fuzz Face or Tweed Champ. In solver code, `Circuit` is the class that solves one netlist.
 - **Colour circuits** — the three non-Mackie models in [`colour-circuits-core.ts`](../../colour-circuits-core.ts): `ts808`, `fuzz` and `tweed`.
 - **Quality** — the preset that trades CPU against aliasing: High, Normal, Eco or Lite. High is the reference the others are measured against.
-- **Lite** — the Quality preset that replaces the circuit solve with a formula. `lite2` is an experimental variant that the pages and the plugin don't offer.
+- **Lite** — the Quality preset that replaces the circuit solve with a formula. `lite2` is an experimental variant that the web app and the plugin don't offer.
 - **Auto level** — an output gain that follows Drive, so loudness stays about the same as Drive is turned up. It comes from a measured table.
 - **Drive slew** — the smoothing that makes Drive glide instead of step. _Avoid:_ op-amp slew rate, which is a different thing and isn't modelled.
 - **Partials** — the plugin's picture: one ring per harmonic of the output, around the Drive knob.
