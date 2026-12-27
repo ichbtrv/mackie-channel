@@ -79,7 +79,7 @@ function useFileDrop(onFile: (file: File) => void) {
 }
 
 export function App() {
-  const [player] = useState(() => new Player({ circuit: savedCircuit(), drive: 0, quality: 'normal', bypass: false }));
+  const [player] = useState(() => new Player({ circuit: savedCircuit(), drive: 0, quality: 'eco', bypass: false }));
   const { settings, loop, playing, pending, loaded, message } = useSyncExternalStore(player.subscribe, player.getState);
   const { circuit, drive, quality, bypass } = settings;
   useEffect(() => () => player.close(), [player]);
@@ -115,44 +115,43 @@ export function App() {
           {mixer && <Field label="Channel Gain" value={mixer.channelGain} />}
           {mixer && <OptionList label="Quality" options={QUALITIES} chosen={quality} onChoose={(id) => player.setSettings({ quality: id })} />}
           <Field label="Auto Level" value={readings.autoLevel} />
-          {mixer?.preamp.map((reading) => <Field key={reading.label} {...reading} />)}
         </Cells>
+        <div className="app-wide @container grid gap-y-28">
+          <section aria-labelledby={samplesId}>
+            <h2 id={samplesId} className="mb-5 pl-14">Test Signal</h2>
+            <Cells>
+              {SAMPLES.map((item) => {
+                const chosen = track?.url === item.url;
+                return <BlockButton key={item.url} selected={chosen} pressed={chosen} onClick={() => player.load(item)}>{item.name}</BlockButton>;
+              })}
+              <FileButton accept="audio/*" onFile={(file) => player.load(openFile(file))}>Open File…</FileButton>
+              <p className="col-span-full pl-10 leading-18 @four:col-span-3">{dropping ? 'Drop the file to play it.' : 'Or drop a WAV, AIFF or MP3 on the page.'}</p>
+            </Cells>
+          </section>
+          <section aria-label="Playback" className="grid gap-y-20">
+            <Cells>
+              <BlockButton selected={playing} onClick={() => player.togglePlay()}>
+                <svg viewBox="0 0 10 10" aria-hidden="true" className="mr-5 inline size-10 fill-current align-[-0.5px]">
+                  <path d={playing ? 'M1 1H9V9H1Z' : 'M1 0L10 5L1 10Z'} />
+                </svg>
+                {playing ? 'Stop' : 'Play'}
+              </BlockButton>
+              <Toggle name="Loop" on={loop} onChange={(on) => player.setLoop(on)} />
+              <Toggle name="Bypass" on={bypass} onChange={(on) => player.setSettings({ bypass: on })} />
+              <p role="alert" className="col-span-full pl-10 leading-18 wrap-anywhere text-strong empty:hidden @eight:col-span-5">{message}</p>
+            </Cells>
+            <Cells>
+              <Field wide label="Source" value={track?.name ?? 'None'} empty={!track} />
+              <Field label="Length" value={audio ? `${audio.duration.toFixed(2)} s` : waiting} empty={!audio} />
+              <Field label="Channels" value={audio ? (audio.numberOfChannels === 2 ? 'Stereo' : 'Mono') : waiting} empty={!audio} />
+            </Cells>
+          </section>
+        </div>
+        {mixer && <Cells>{mixer.preamp.map((reading) => <Field key={reading.label} {...reading} />)}</Cells>}
         <Monitor
           key={circuit} player={player} playing={playing} stages={stagesOf(circuit)}
           pad={mixer?.pad ?? null} latencySamples={readings.latencySamples}
         />
-      </div>
-
-      <div className="app-wide @container grid gap-y-28">
-        <section aria-labelledby={samplesId}>
-          <h2 id={samplesId} className="mb-5 pl-14">Test Signal</h2>
-          <Cells>
-            {SAMPLES.map((item) => {
-              const chosen = track?.url === item.url;
-              return <BlockButton key={item.url} selected={chosen} pressed={chosen} onClick={() => player.load(item)}>{item.name}</BlockButton>;
-            })}
-            <FileButton accept="audio/*" onFile={(file) => player.load(openFile(file))}>Open File…</FileButton>
-            <p className="col-span-full pl-10 leading-18 @four:col-span-3">{dropping ? 'Drop the file to play it.' : 'Or drop a WAV, AIFF or MP3 on the page.'}</p>
-          </Cells>
-        </section>
-        <section aria-label="Playback" className="grid gap-y-20">
-          <Cells>
-            <BlockButton selected={playing} onClick={() => player.togglePlay()}>
-              <svg viewBox="0 0 10 10" aria-hidden="true" className="mr-5 inline size-10 fill-current align-[-0.5px]">
-                <path d={playing ? 'M1 1H9V9H1Z' : 'M1 0L10 5L1 10Z'} />
-              </svg>
-              {playing ? 'Stop' : 'Play'}
-            </BlockButton>
-            <Toggle name="Loop" on={loop} onChange={(on) => player.setLoop(on)} />
-            <Toggle name="Bypass" on={bypass} onChange={(on) => player.setSettings({ bypass: on })} />
-            <p role="alert" className="col-span-full pl-10 leading-18 wrap-anywhere text-strong empty:hidden @eight:col-span-5">{message}</p>
-          </Cells>
-          <Cells>
-            <Field wide label="Source" value={track?.name ?? 'None'} empty={!track} />
-            <Field label="Length" value={audio ? `${audio.duration.toFixed(2)} s` : waiting} empty={!audio} />
-            <Field label="Channels" value={audio ? (audio.numberOfChannels === 2 ? 'Stereo' : 'Mono') : waiting} empty={!audio} />
-          </Cells>
-        </section>
       </div>
 
       <div data-circuit={circuit}><Modelled circuit={circuit} /></div>
