@@ -27,7 +27,7 @@ The Mackie scripts measure the 1604-VLZ Pro. Set `MIXER=vlz` for the CR1604-VLZ,
 ## What to test
 
 - **A change to a JS core:** the scripts above for that core, before and after. For the shared solver, run them for both cores. Then port it to the C++ twin and run the null test.
-- **A change to the C++ only:** the null test. Every line should read `residual peak -inf` and `identical 100.00%`, apart from the `rejoin right` and `rejoin switch` lines and the known differences in the [plugin README](../../plugin/README.md#null-test).
+- **A change to the C++ only:** the null test. `TwoLaneSolver.cpp` runs only on tracks whose sides differ, so run the `stereo` part, on both mixers. Every line should read `residual peak -inf` and `identical 100.00%`, apart from the `rejoin right` and `rejoin switch` lines and the known differences in the [plugin README](../../plugin/README.md#null-test).
 - **A change meant only for speed:** the output must stay the same. Compare the [render hashes](#render-hashes) from before and after, not just the measurements.
 - **A web app or worklet change:** open the page with `pnpm dev`, and again from `pnpm build` and `pnpm preview`, and play a sample. The dev server doesn't bundle the worklet, so it can work there and fail in the build. Nothing automated covers how the app behaves. Also turn the knob in Firefox, letting go outside the window: it doesn't always report the release.
 
@@ -39,7 +39,7 @@ A match doesn't cover:
 
 - anything after the first 0.3 seconds of each sample, or other sample rates
 - controls other than Quality and Drive: mic input, lo cut, EQ, fader, output level, auto level off, and changing circuit mid-stream
-- the solver's sub-step fallback, which none of these renders reach
+- the solver's sub-step fallback, which none of these renders reach. The null test's `sub` rows do
 - the browser worklet and the C++
 
 ## Proving a fix

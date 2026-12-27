@@ -88,6 +88,8 @@ stereo_part() {
     for q in high normal eco lite; do
       sr=$(node "$here/stereoinput.ts" "$wav" own "$tmp/l.f32" "$tmp/r.f32")
       stereo_case own 0.5
+      # beta-bass-11a on the CR1604-VLZ makes the solver sub-step here, on each side, with Drive still and moving
+      if [ $c = mackie ] && [ $q = eco ]; then stereo_case sub 1 0.9375 61440; fi
       sr=$(node "$here/stereoinput.ts" "$wav" split "$tmp/l.f32" "$tmp/r.f32")
       stereo_case split 0.125 0.75 10240
     done

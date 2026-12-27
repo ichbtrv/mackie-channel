@@ -3,8 +3,12 @@
  *
  * One circuit per channel of a mono or stereo bus, sharing the same settings.
  * Core is MackieChannel or ColourCircuit. No JUCE in here.
+ * Two Mackies are solved together (TwoLaneSolver.h). Two colour circuits run one after the other.
  */
 #pragma once
+
+#include "ColourCircuitsCore.h"
+#include "TwoLaneSolver.h"
 
 #include <algorithm>
 #include <cmath>
@@ -12,6 +16,17 @@
 
 namespace mackie
 {
+
+// Runs two circuits that have the same settings and Drive, each on its own input
+template <typename Core>
+struct BothSides
+{
+    Core &left, &right;
+    BothSides (Core& l, Core& r) : left (l), right (r) {}
+    void process (const float* const* in, float* const* out, int n) { left.process (in[0], out[0], n); right.process (in[1], out[1], n); }
+};
+template <>
+struct BothSides<MackieChannel> : StereoMackie { using StereoMackie::StereoMackie; };
 
 // While left and right are identical only the left circuit runs and its output is copied.
 // When they start to differ, the right circuit becomes a copy of the left one and runs too, so
@@ -31,6 +46,7 @@ public:
     ChannelPair (double sampleRate, const Settings& s, int channels)
         : left (std::make_unique<Core> (sampleRate, s)),
           right (channels > 1 ? std::make_unique<Core> (sampleRate, s) : nullptr),
+          both (right ? std::make_unique<BothSides<Core>> (*left, *right) : nullptr),
           rejoinAfter (sampleRate) {}
 
     template <typename Settings>
@@ -44,10 +60,9 @@ public:
     {
         const bool sameInput = right && std::equal (in[0], in[0] + n, in[1]);
         if (right && linked && ! sameInput) { right->copyStateFrom (*left); linked = false; agreed = 0; }
-        left->process (in[0], out[0], n);
-        if (! right) return;
-        if (linked) { std::copy (out[0], out[0] + n, out[1]); return; }
-        right->process (in[1], out[1], n);
+        if (! right) { left->process (in[0], out[0], n); return; }
+        if (linked) { left->process (in[0], out[0], n); std::copy (out[0], out[0] + n, out[1]); return; }
+        both->process (in, out, n);
         const auto close = [] (float a, float b) { return std::abs (a - b) <= rejoinWithin; };
         agreed = live && sameInput && std::equal (out[0], out[0] + n, out[1], close) ? agreed + n : 0;
         linked = agreed >= rejoinAfter;
@@ -65,6 +80,7 @@ public:
 
 private:
     std::unique_ptr<Core> left, right;
+    std::unique_ptr<BothSides<Core>> both;
     bool linked = true;     // one circuit serves both channels
     bool live = false;
     double agreed = 0;      // samples the outputs have been this close

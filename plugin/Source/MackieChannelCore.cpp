@@ -4,6 +4,7 @@
 #include "MackieChannelCore.h"
 #include "JsMath.h"
 #include "OversamplerTaps.h"
+#include "SolverMath.h"
 
 #include <algorithm>
 #include <cmath>
@@ -12,11 +13,7 @@
 namespace mackie
 {
 
-static constexpr double VT = 0.025852; // thermal voltage at 27 C
-// Op-amp output swing limit inside the macromodel (see the JS).
-static constexpr double CLAMP_G = 0.1, CLAMP_W = 0.002;
 static constexpr double PI = 3.141592653589793;
-static constexpr double EXP80 = 5.54062238439351e34;
 
 // ============================================================================
 // Device data (see the JS for sources and assumptions)
@@ -85,43 +82,6 @@ void Netlist::out (const std::string& name, const std::string& n) { outputs.empl
 // ============================================================================
 // Small dense linear algebra
 // ============================================================================
-static double softplus (double z) { return z > 30 ? z : z < -30 ? jsmath::exp (z) : jsmath::log1p (jsmath::exp (z)); }
-static double sigmoid (double z) { return z > 30 ? 1 : z < -30 ? jsmath::exp (z) : 1 / (1 + jsmath::exp (-z)); }
-
-// SPICE junction voltage limiting
-static double pnjlim (double vnew, double vold, double vt, double vcrit)
-{
-    if (vnew > vcrit && std::abs (vnew - vold) > 2 * vt)
-    {
-        if (vold > 0) { const double arg = 1 + (vnew - vold) / vt; vnew = arg > 0 ? vold + vt * jsmath::log (arg) : vcrit; }
-        else vnew = vt * jsmath::log (vnew / vt);
-    }
-    return vnew;
-}
-
-static void luFactor (double* A, int n, int* perm, double* inv) // in place, partial pivoting; inv = 1 / the pivots
-{
-    for (int i = 0; i < n; i++) perm[i] = i;
-    for (int c = 0; c < n; c++)
-    {
-        int p = c; double best = std::abs (A[c * n + c]);
-        for (int r = c + 1; r < n; r++) { const double v = std::abs (A[r * n + c]); if (v > best) { best = v; p = r; } }
-        if (p != c)
-        {
-            for (int j = 0; j < n; j++) { const double t = A[c * n + j]; A[c * n + j] = A[p * n + j]; A[p * n + j] = t; }
-            const int t = perm[c]; perm[c] = perm[p]; perm[p] = t;
-        }
-        double d = A[c * n + c];
-        if (d == 0 || std::isnan (d)) d = 1e-30; // JS: A[c*n+c] || 1e-30
-        A[c * n + c] = d; inv[c] = 1 / d;
-        for (int r = c + 1; r < n; r++)
-        {
-            const double f = A[r * n + c] / d; A[r * n + c] = f; if (f == 0) continue;
-            for (int j = c + 1; j < n; j++) A[r * n + j] -= f * A[c * n + j];
-        }
-    }
-}
-
 static void luSolve (const double* A, double* b, int n, const int* perm, const double* inv)
 {
     double y[256];
@@ -567,9 +527,16 @@ void Circuit::importState (const double* vr_, const double* ir, const double* v_
 
 void Circuit::copyStateFrom (const Circuit& o_)
 {
+    copyMatricesFrom (o_);
     live (*this) = live (o_);
-    for (size_t n = 0; n < RVs.size(); n++) RVs[n].el->g0 = o_.RVs[n].el->g0;
     if (fine && ! fineDirty) fine->copyStateFrom (*o_.fine);
+}
+
+void Circuit::copyMatricesFrom (const Circuit& o_)
+{
+    matrices (*this) = matrices (o_);
+    for (size_t n = 0; n < RVs.size(); n++) RVs[n].el->g0 = o_.RVs[n].el->g0;
+    factored = false; fineDirty = true;
 }
 
 // Re-read the variable resistors' values.
@@ -582,12 +549,17 @@ void Circuit::updateRV()
     }
 }
 
-// One time step. If Newton fails the step is redone as 8 sub-steps, recursively.
+// One time step. If Newton fails the step is redone as 8 sub-steps, recursively, from vr, physI, uPrev and vSave.
 void Circuit::step (const double* u, int depth)
 {
     vSave = v;
-    if (solve (u, 40)) { finish (u); return; }
+    if (solve (u, maxNewton)) { finish (u); return; }
     if (depth >= 2 || ! fine) { fails++; finish (u); return; }
+    subSteps (u, depth);
+}
+
+void Circuit::subSteps (const double* u, int depth)
+{
     substeps++;
     const int NS = 8;
     if (fineDirty) { fine->setT (T / NS); fineDirty = false; }
@@ -946,31 +918,40 @@ void MackieChannel::setParams (const Options& o)
     pending = true; // applied at the start of the next block
 }
 
+void MackieChannel::applyPending()
+{
+    if (pending) { pending = false; build (false); }
+}
+
+// Returns whether stage A needs new matrices, rather than only its trim read again.
+bool MackieChannel::glide (bool& gliding)
+{
+    const double target = p.drive, a = slewA; const double m1 = driveMid += (target - driveMid) * a;
+    double d = driveNow + (m1 - driveNow) * a;
+    if (std::abs (target - d) < 1e-5 && std::abs (target - m1) < 1e-5) { d = driveMid = target; gliding = false; }
+    driveNow = d;
+    P->trimOhms = trimResistance (d, p.mixer);
+    if (p.autoLevel) outGain = outGainBase * autoLevelGain (d, p.mixer);
+    if (gliding && ++slewCount < slewTick) return false;
+    slewCount = 0;
+    return true;
+}
+
 void MackieChannel::process (const float* input, float* output, int n)
 {
     if (lite) { processLite (input, output, n); return; }
-    if (pending) { pending = false; build (false); }
+    applyPending();
     double* buf = osBuf.data();
     Circuit& cA = *A; Circuit& cB = *B; Circuit& cC = *C;
-    const bool mic = p.mic; const double target = p.drive;
-    bool gliding = driveNow != target;
+    const bool mic = p.mic;
+    bool gliding = driveNow != p.drive;
     for (int s = 0; s < n; s++)
     {
         const double* up = ovs.up (input[s] * inGain);
         for (int k = 0; k < os; k++)
         {
             const double vin = up[k];
-            if (gliding)
-            {
-                const double a = slewA; const double m1 = driveMid += (target - driveMid) * a;
-                double d = driveNow + (m1 - driveNow) * a;
-                if (std::abs (target - d) < 1e-5 && std::abs (target - m1) < 1e-5) { d = driveMid = target; gliding = false; }
-                driveNow = d;
-                P->trimOhms = trimResistance (d, p.mixer);
-                if (p.autoLevel) outGain = outGainBase * autoLevelGain (d, p.mixer);
-                if (! gliding || ++slewCount >= slewTick) { slewCount = 0; cA.setT (T); }
-                else cA.updateRV();
-            }
+            if (gliding) { if (glide (gliding)) cA.setT (T); else cA.updateRV(); }
             if (mic) { uA[0] = 0.5 * vin; uA[1] = -0.5 * vin; } else { uA[0] = vin; uA[1] = 0; }
             cA.step (uA.data());
             const auto& ya = cA.y;
@@ -990,7 +971,7 @@ void MackieChannel::process (const float* input, float* output, int n)
 void MackieChannel::takeStateFrom (const MackieChannel& o)
 {
     if (lite || o.lite || ! A || ! o.A) return;
-    if (pending) { pending = false; build (false); }
+    applyPending();
     driveNow = o.driveNow; driveMid = o.driveMid; slewCount = 0;
     P->trimOhms = trimResistance (driveNow, p.mixer);
     if (p.autoLevel) outGain = outGainBase * autoLevelGain (driveNow, p.mixer);

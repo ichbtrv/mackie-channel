@@ -10,17 +10,30 @@ Quality trades CPU for less aliasing. Solving the circuit takes most of the CPU,
 
 ## Mackie channel
 
-These are for the 1604-VLZ Pro:
+| Setting | What runs | Difference from High, on bass |
+| --- | --- | --- |
+| High | The circuit at 4x | The reference |
+| Normal | The circuit at 3x | Octave bands within 0.04 dB |
+| Eco | The circuit at 2x | Octave bands within 0.08 dB |
+| Lite | A formula at 4x | Within 1.2 dB up to Drive 0.6, 1.7 dB at 0.9, and 5.2 dB at full Drive |
 
-| Setting | What runs | CPU: bass | CPU: bright saw | Difference from High, on bass |
-| --- | --- | --- | --- | --- |
-| High | The circuit at 4x | 40% | 63% | The reference |
-| Normal | The circuit at 3x | 30% | 51% | Octave bands within 0.04 dB |
-| Eco | The circuit at 2x | 20% | 38% | Octave bands within 0.08 dB |
-| Lite | A formula at 4x | under 1% | under 1% | Within 1.2 dB up to Drive 0.6, 1.7 dB at 0.9, and 5.2 dB at full Drive |
+Those differences are for the 1604-VLZ Pro. The CR1604-VLZ is as close to its own High: octave bands within 0.03 dB at Normal, 0.09 dB at Eco, and for Lite 0.7 dB up to Drive 0.6 and 6.6 dB at full Drive. Set `MIXER=vlz`.
 
-- **The CR1604-VLZ** is as close to its own High: octave bands within 0.03 dB at Normal, 0.09 dB at Eco, and for Lite 0.7 dB up to Drive 0.6 and 6.6 dB at full Drive. Set `MIXER=vlz`. Its CPU hasn't been measured on a quiet machine.
-- **CPU** is one core of an Apple M3, for one mono circuit in the C++ core at 23.6 dB of line gain, which is Drive 0.72. The saw is at 3.5 kHz. A stereo track with different sides runs two circuits, so double it: at High, a bright one doesn't fit on one core.
+CPU in the plugins, as a share of one core of an Apple M3, at Drive 0.6:
+
+| Mixer | Setting | Bass: mono | Bass: stereo | Bright saw: mono | Bright saw: stereo |
+| --- | --- | --- | --- | --- | --- |
+| 1604-VLZ Pro | High | 32% | 39% | 56% | 84% |
+| | Normal | 24% | 29% | 47% | 70% |
+| | Eco | 18% | 22% | 34% | 52% |
+| CR1604-VLZ | High | 26% | 27% | 46% | 60% |
+| | Normal | 19% | 21% | 37% | 49% |
+| | Eco | 13% | 14% | 27% | 36% |
+| Both | Lite | under 1% | under 1% | under 1% | under 1% |
+
+- **Stereo** means two different sides, which the plugins [solve together](./adr/0002-solve-stereo-together.md). It costs 1.1 to 1.5 times as much as mono, and more on bright sound, because the two sides then need different numbers of solver steps. Two identical sides cost the same as mono.
+- **Moving Drive costs more.** On a stereo track it adds up to about a fifth: the Pro at Normal goes from 30% to 35% on bass and from 71% to 78% on the saw.
+- **How it was measured:** processor cycles in the C++ core at 44.1 kHz in blocks of 128, against 4.05 GHz, in December 2026. The bass is `19-bass-6a`, and the saws are 3,500 and 3,513 Hz, peaking at −6 dBFS. A DAW's meter reads higher when the core runs slower. No script in the repo repeats it.
 - **The difference** comes from `node tools/quality.ts`, on the four bass samples at Drive 0 to 1. Pass it a config file to measure Lite; the format is at the top of the script.
 - **Bright, hard-driven sound costs most,** because the solver needs more steps while the op-amps hit their rails. You can't cap that without changing High's sound.
 - **Lite** is the line pad, the preamp gain with the gain leg's capacitor as a real one, a hard clip at the output amp's rail, and auto level.
@@ -42,7 +55,7 @@ The plugins run these at 4x in High, and at 2x in both Normal and Eco. Lite is a
 ## Constraints & traps
 
 - **Every setting has the same 15-sample delay.** Switching never moves a track, so keep it that way.
-- **Eco is the default everywhere but the core.** The plugins start at Eco, on mono and stereo tracks alike, because stereo doubles the cost. The web app starts the Mackies at Eco too, because Normal can drop out in a browser, and always runs the other circuits at 2x, with no Quality control. The core uses no oversampling unless you ask for it.
+- **Eco is the default everywhere but the core.** The plugins start at Eco, on mono and stereo tracks alike, because a bright stereo track costs up to 1.5 times as much as a mono one. The web app starts the Mackies at Eco too, because Normal can drop out in a browser, and always runs the other circuits at 2x, with no Quality control. The core uses no oversampling unless you ask for it.
 - **The Mackie at Normal can drop out in a browser.** The CPU table above is for the C++ core, and the JS costs more. On a busy M3, Chrome kept up at Drive 0.4 but not from 0.72 up. Eco kept up at every Drive, so the page starts there. To check, read `playbackStats` on the page's `AudioContext`; a Node render that is faster than real time doesn't prove it.
 
 ## Tried and dropped
