@@ -13,7 +13,7 @@ The cores, scripts and pages move to TypeScript ([#8](https://github.com/ichbtrv
 
 - **The worklet is the main risk.** The pages build it from `factory.toString()`, so a core can't import anything, and a helper added by a compiler breaks it only in the browser. The pages then catch the error and fall back to a ScriptProcessor, which hides the break.
 - **The sound must not change.** Renders stay byte-identical, and the order of floating-point operations is shared with the C++ twins.
-- **GitHub Pages is off for this fork.** Existing `circuits.html` links point to upstream's site, which we can't redirect.
+- **The fork had no GitHub Pages site.** Existing `circuits.html` links point to upstream's site, which we can't redirect.
 
 ## Decision
 
