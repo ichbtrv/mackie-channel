@@ -13,7 +13,7 @@ There are two plugins, one for each mixer:
 
 Only the Mackie circuit differs, and you can use both in one project.
 
-To hear it before you install anything, try the [web page](https://johnnyhawk02.github.io/mackie-channel/).
+To hear it before you install anything, try the [web page](https://ichbtrv.github.io/mackie-channel/).
 
 ## Install
 
