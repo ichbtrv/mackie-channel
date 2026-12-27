@@ -7,7 +7,7 @@ description: How to install, run and troubleshoot the project locally.
 ## Prerequisites
 
 - **Web pages:** Node, a browser and [pnpm](https://pnpm.io/installation). pnpm switches itself to the version in `package.json`.
-- **Scripts:** Node 22.12 or newer. The null test needs [the version it was matched to](../../plugin/README.md#constraints--traps).
+- **Scripts:** Node 24.12 or newer. The null test needs [the version it was matched to](../../plugin/README.md#constraints--traps).
 - **Plugin:** macOS on Apple silicon, CMake 3.22 or newer, a C++17 compiler and JUCE 8.0.10 in `~/Developer/Plugins/JUCE`.
 - **Plugin picture:** Python 3, only to rebuild it.
 
@@ -46,13 +46,13 @@ All optional. Only scripts and debugging use them.
 
 | Name | Purpose | Read by |
 | --- | --- | --- |
-| `AUTOLEVEL` | `0` turns auto level off | `render.js`, `colour-render.js` |
-| `MIXER` | Picks the Mackie: `vlz` or `vlzpro` (the default) | The Mackie scripts in `tools/`, `jsrender.js`, `corerender` |
-| `QUALITY` | Picks a Quality preset | `colour-*.js`, `vst3null` |
+| `AUTOLEVEL` | `0` turns auto level off | `render.ts`, `colour-render.ts` |
+| `MIXER` | Picks the Mackie: `vlz` or `vlzpro` (the default) | The Mackie scripts in `tools/`, `jsrender.ts`, `corerender` |
+| `QUALITY` | Picks a Quality preset | `colour-*.ts`, `vst3null` |
 | `CIRCUIT` | Picks a circuit | `plugin/tools/` |
-| `DRIVES`, `VERBOSE` | Drive settings to measure; print every row | `quality.js` |
-| `AMP` | Test signal level in volts | `lin.js` |
-| `SR` | Sample rate of the raw input | `corerender`, `jsrender.js` |
+| `DRIVES`, `VERBOSE` | Drive settings to measure; print every row | `quality.ts` |
+| `AMP` | Test signal level in volts | `lin.ts` |
+| `SR` | Sample rate of the raw input | `corerender`, `jsrender.ts` |
 | `VST3` | Path of the plugin to test. `nulltest.sh` sets it | `vst3null` |
 | `LIVE` | `1` runs the plugin as if played live | `vst3null` |
 | `RIGHT`, `OUT_RIGHT`, `CHANNELS`, `SWITCH` | The right channel's files, a mono bus, and changes in mid-stream | `vst3null` |

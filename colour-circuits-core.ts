@@ -1,5 +1,5 @@
 /*
- * colour-circuits-core.js
+ * colour-circuits-core.ts
  *
  * More colouring circuits, modelled part by part like the Mackie channel:
  *
@@ -51,7 +51,7 @@ const MODELS = {
 };
 
 // ===========================================================================
-// Netlist and solver (copied from mackie-channel-core.js, plus the triode)
+// Netlist and solver (copied from mackie-channel-core.ts, plus the triode)
 // ===========================================================================
 class Netlist {
   constructor() { this.els = []; this.inputs = []; this.outputs = {}; }
@@ -736,7 +736,7 @@ const CIRCUITS = {
 
 // Auto level: loudness of each circuit against Drive (K-weighted, the four
 // bundled bass samples), dB at Drive 0, 0.05 ... 1, measured by
-// tools/colour-autolevel.js (QUALITY=lite for the Lite tables). The output is scaled by the inverse, so the
+// tools/colour-autolevel.ts (QUALITY=lite for the Lite tables). The output is scaled by the inverse, so the
 // loudness stays where the dry signal was.
 const AUTO_LEVEL_DB = {
   ts808: [-0.98,  -0.95,  -0.93,  -0.89,  -0.85,  -0.81,  -0.76,  -0.7,  -0.64,  -0.57,  -0.5,  -0.43,  -0.36,  -0.29,  -0.22,  -0.16,  -0.11,  -0.06,  -0.01,  0.02,  0.06],

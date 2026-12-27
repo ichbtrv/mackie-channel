@@ -22,7 +22,7 @@ Clipping, asymmetry and recovery come from solving the circuit for every sample,
 You need [Node](docs/operations/00_development.md#prerequisites). There is nothing else to install.
 
 ```sh
-node tools/render.js samples/19-bass-6a.wav out.wav 0.6
+node tools/render.ts samples/19-bass-6a.wav out.wav 0.6
 ```
 
 The last number is Drive, from 0 to 1. This writes a 16-bit mono file at 4x oversampling and replaces `out.wav` if it exists. Set `MIXER=vlz` for the CR1604-VLZ. For the other circuits, see [Scripts](docs/internals/03_scripts.md).
@@ -31,10 +31,10 @@ The last number is Drive, from 0 to 1. This writes a 16-bit mono file at 4x over
 
 ## Use the core in your own code
 
-`mackie-channel-core.js` is an ES module with no dependencies and no UI or Web Audio code.
+`mackie-channel-core.ts` is an ES module with no dependencies and no UI or Web Audio code.
 
 ```js
-import { MackieChannel } from './mackie-channel-core.js';
+import { MackieChannel } from './mackie-channel-core.ts';
 
 const channel = new MackieChannel(48000, { quality: 'high', drive: 0.6 });
 const output = channel.process(input, new Float32Array(input.length));
@@ -44,7 +44,7 @@ channel.setParams({ drive: 0.8 });
 - **Set `quality`** to `'high'`, `'normal'`, `'eco'` or `'lite'`. Without it, or a number in `oversample`, the circuit runs with no oversampling and aliases when it clips.
 - **Set `mixer`** to `'vlz'` for the CR1604-VLZ. Without it you get the 1604-VLZ Pro. It can't change once the channel is made.
 - **Allow for the delay.** `channel.info().latencySamples` gives it. It is 15 samples at every quality.
-- **Other options** and their defaults are in `DEFAULTS` in [the core](mackie-channel-core.js): mic or line input, EQ, lo cut, fader and auto level.
+- **Other options** and their defaults are in `DEFAULTS` in [the core](mackie-channel-core.ts): mic or line input, EQ, lo cut, fader and auto level.
 
 ## Docs
 

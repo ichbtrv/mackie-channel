@@ -4,24 +4,24 @@ description: What to test, how to prove a fix, and which commands to run.
 
 # Testing
 
-There is no test runner, linter or typechecker. CI only builds the pages. The checks are scripts that print measurements. **Apart from `taps.js`, they exit 0 whatever the numbers say** (`nulltest.sh` fails only on its `rejoin` check, and `render-hash.js` only on a missing sample, an error in a core, or NaN or Infinity in the output), so read the output and compare it with a run from before your change.
+There is no test runner, linter or typechecker. CI only builds the pages. The checks are scripts that print measurements. **Apart from `taps.ts`, they exit 0 whatever the numbers say** (`nulltest.sh` fails only on its `rejoin` check, and `render-hash.ts` only on a missing sample, an error in a core, or NaN or Infinity in the output), so read the output and compare it with a run from before your change.
 
 ## Commands
 
 | Command | Use it for |
 | --- | --- |
-| `node tools/unit.js` | The solver on tiny circuits: an inverting amp and a PNP bias point. The PNP reads 0.76 V, although the script says to expect about 0.65 |
-| `node tools/test.js` | Mackie gain against theory, and distortion, at several Drive settings. Gain falls short of theory where the signal clips |
-| `node tools/eq.js` | EQ and lo cut frequency response |
-| `node tools/slew.js` | Clicks when Drive jumps |
-| `node tools/quality.js` | Each Quality preset against the 4x reference, and its speed |
-| `node tools/colour-thd.js` | Gain and harmonics of the colour circuits |
-| `node tools/render-hash.js` | One hash of the raw output per circuit, Quality and Drive. For a change that must not alter the sound. See [Render hashes](#render-hashes) |
-| `node tools/clamp-diodes.js` | Whether the CR1604-VLZ's clamp diodes, which the model leaves out, would conduct |
-| `node tools/taps.js` | The oversampling filter taps are the same in both JS cores and the C++. Exits 1 if they aren't |
+| `node tools/unit.ts` | The solver on tiny circuits: an inverting amp and a PNP bias point. The PNP reads 0.76 V, although the script says to expect about 0.65 |
+| `node tools/test.ts` | Mackie gain against theory, and distortion, at several Drive settings. Gain falls short of theory where the signal clips |
+| `node tools/eq.ts` | EQ and lo cut frequency response |
+| `node tools/slew.ts` | Clicks when Drive jumps |
+| `node tools/quality.ts` | Each Quality preset against the 4x reference, and its speed |
+| `node tools/colour-thd.ts` | Gain and harmonics of the colour circuits |
+| `node tools/render-hash.ts` | One hash of the raw output per circuit, Quality and Drive. For a change that must not alter the sound. See [Render hashes](#render-hashes) |
+| `node tools/clamp-diodes.ts` | Whether the CR1604-VLZ's clamp diodes, which the model leaves out, would conduct |
+| `node tools/taps.ts` | The oversampling filter taps are the same in both JS cores and the C++. Exits 1 if they aren't |
 | `plugin/tools/nulltest.sh` | The VST3 in `plugin/build` against the JS cores. Needs a [plugin build](../../plugin/README.md#build) first |
 
-The Mackie scripts measure the 1604-VLZ Pro. Set `MIXER=vlz` for the CR1604-VLZ, and run both after a change to a shared stage or the solver. `render-hash.js` and `nulltest.sh` always cover both.
+The Mackie scripts measure the 1604-VLZ Pro. Set `MIXER=vlz` for the CR1604-VLZ, and run both after a change to a shared stage or the solver. `render-hash.ts` and `nulltest.sh` always cover both.
 
 ## What to test
 
@@ -32,7 +32,7 @@ The Mackie scripts measure the 1604-VLZ Pro. Set `MIXER=vlz` for the CR1604-VLZ,
 
 ## Render hashes
 
-Save the output of `node tools/render-hash.js` before a refactor, run it again after, and `diff` the two. It takes a minute or two. Use the same machine and Node version for both, and never commit the hashes: math functions differ between JavaScript engines.
+Save the output of `node tools/render-hash.ts` before a refactor, run it again after, and `diff` the two. It takes a minute or two. Use the same machine and Node version for both, and never commit the hashes: math functions differ between JavaScript engines.
 
 A match doesn't cover:
 
@@ -59,7 +59,7 @@ No sleeps or polling. The cores are synchronous: `process()` returns finished ou
 ## Fixtures & test data
 
 - `samples/` holds the four bass samples that the scripts, the null test and both pages use. The auto-level tables were measured on them, so replacing one makes the tables stale.
-- `renders/` holds committed output for listening. No script reads it. Refresh it with [`tools/render.js`](../../tools/render.js) and [`tools/colour-render.js`](../../tools/colour-render.js).
+- `renders/` holds committed output for listening. No script reads it. Refresh it with [`tools/render.ts`](../../tools/render.ts) and [`tools/colour-render.ts`](../../tools/colour-render.ts).
 
 ## Related
 

@@ -1,11 +1,11 @@
 // Checks that the oversampling filter taps are the same everywhere: the Mackie core's
 // PRESET_TAPS is the source, the colour core and the C++ header are copies.
-//   node tools/taps.js            exits 1 and names the copy that differs
-//   node tools/taps.js --write    writes the C++ header from the Mackie core
+//   node tools/taps.ts            exits 1 and names the copy that differs
+//   node tools/taps.ts --write    writes the C++ header from the Mackie core
 import fs from 'node:fs';
 import path from 'node:path';
-import { Oversampler } from '../mackie-channel-core.js';
-import { ColourCircuit } from '../colour-circuits-core.js';
+import { Oversampler } from '../mackie-channel-core.ts';
+import { ColourCircuit } from '../colour-circuits-core.ts';
 const headerPath = path.join(import.meta.dirname, '..', 'plugin', 'Source', 'OversamplerTaps.h');
 const factors = [2, 3, 4];
 
@@ -21,14 +21,14 @@ function cTable(factor) {
   return `static const double TAPS_${factor}x16[${h.length}] = {\n${rows.join('\n')}\n};\n`;
 }
 
-const header = '// Generated from PRESET_TAPS in mackie-channel-core.js by node tools/taps.js --write. Do not edit.\n' + factors.map(cTable).join('');
+const header = '// Generated from PRESET_TAPS in mackie-channel-core.ts by node tools/taps.ts --write. Do not edit.\n' + factors.map(cTable).join('');
 if (process.argv[2] === '--write') fs.writeFileSync(headerPath, header);
 
 const problems = [];
 for (const factor of factors) {
   const want = new Oversampler(factor).h, got = new ColourCircuit(48000, { model: 'ts808', oversample: factor }).ovs.h;
-  if (want.length !== got.length || want.some((v, i) => v !== got[i])) problems.push(`colour-circuits-core.js: the ${factor}x taps differ. Copy PRESET_TAPS from mackie-channel-core.js.`);
+  if (want.length !== got.length || want.some((v, i) => v !== got[i])) problems.push(`colour-circuits-core.ts: the ${factor}x taps differ. Copy PRESET_TAPS from mackie-channel-core.ts.`);
 }
-if (fs.readFileSync(headerPath, 'utf8') !== header) problems.push('plugin/Source/OversamplerTaps.h differs. Run node tools/taps.js --write.');
+if (fs.readFileSync(headerPath, 'utf8') !== header) problems.push('plugin/Source/OversamplerTaps.h differs. Run node tools/taps.ts --write.');
 if (problems.length) { console.error(problems.join('\n')); process.exitCode = 1; }
-else console.log('taps match: mackie-channel-core.js, colour-circuits-core.js, plugin/Source/OversamplerTaps.h');
+else console.log('taps match: mackie-channel-core.ts, colour-circuits-core.ts, plugin/Source/OversamplerTaps.h');

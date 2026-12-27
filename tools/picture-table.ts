@@ -1,11 +1,11 @@
 // The plugin picture's table: one steady cycle of each circuit's output at 21 Drive settings,
 // 100 Hz sine at -12 dBFS, 4x, auto level on, DC removed.
-//   node tools/picture-table.js               renders every circuit and prints how far the table is from it
-//   node tools/picture-table.js --write vlz   replaces one circuit's part (then run make-graphics.py)
+//   node tools/picture-table.ts               renders every circuit and prints how far the table is from it
+//   node tools/picture-table.ts --write vlz   replaces one circuit's part (then run make-graphics.py)
 import fs from 'node:fs';
 import path from 'node:path';
-import { MackieChannel } from '../mackie-channel-core.js';
-import { ColourCircuit } from '../colour-circuits-core.js';
+import { MackieChannel } from '../mackie-channel-core.ts';
+import { ColourCircuit } from '../colour-circuits-core.ts';
 const file = path.join(import.meta.dirname, '..', 'plugin', 'web', 'src', 'studies.html');
 const SR = 48000, PERIOD = 480, STEP = 5, POINTS = PERIOD / STEP, DRIVES = 21, SETTLE = 400; // cycles before the one that is kept
 // in the order the picture numbers them
@@ -33,7 +33,7 @@ if (!found) throw new Error(`no B64 table in ${file}. Restore it from git.`);
 const names = Object.keys(CIRCUITS), size = DRIVES * POINTS * 2, bytes = Buffer.alloc(names.length * size);
 Buffer.from(found[1], 'base64').copy(bytes);
 const write = process.argv[2] === '--write' ? process.argv[3] : null;
-if (process.argv[2] && !CIRCUITS[write]) throw new Error(`usage: node tools/picture-table.js [--write ${names.join('|')}]`);
+if (process.argv[2] && !CIRCUITS[write]) throw new Error(`usage: node tools/picture-table.ts [--write ${names.join('|')}]`);
 for (const [k, name] of names.entries()) {
   if (write && write !== name) continue;
   const table = render(CIRCUITS[name]);

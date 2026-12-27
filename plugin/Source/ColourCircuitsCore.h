@@ -1,7 +1,7 @@
 /*
  * ColourCircuitsCore.h
  *
- * C++ twin of ../../colour-circuits-core.js (Tube Screamer, Fuzz Face, tweed
+ * C++ twin of ../../colour-circuits-core.ts (Tube Screamer, Fuzz Face, tweed
  * Champ preamp), ported line for line like MackieChannelCore: same netlists,
  * node numbering and order of floating-point operations, so it nulls against
  * the JS. It uses the Mackie core's Netlist, Circuit (with the triode) and

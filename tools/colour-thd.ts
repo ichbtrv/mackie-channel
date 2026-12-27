@@ -1,5 +1,5 @@
-// Harmonics of a sine through each colour circuit: node tools/colour-thd.js [freq=110] [dBFS=-12]   (QUALITY=lite for the lite versions)
-import { ColourCircuit } from '../colour-circuits-core.js';
+// Harmonics of a sine through each colour circuit: node tools/colour-thd.ts [freq=110] [dBFS=-12]   (QUALITY=lite for the lite versions)
+import { ColourCircuit } from '../colour-circuits-core.ts';
 const f = +(process.argv[2] || 110), lvl = Math.pow(10, +(process.argv[3] || -12) / 20), fs = 48000;
 for (const model of ['ts808', 'fuzz', 'tweed']) for (const d of [0, 0.25, 0.5, 0.75, 1]) {
   const m = new ColourCircuit(fs, { model, drive: d, autoLevel: false, oversample: 2, quality: process.env.QUALITY });

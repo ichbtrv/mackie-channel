@@ -1,5 +1,5 @@
 /*
- * mackie-channel-core.js
+ * mackie-channel-core.ts
  *
  * Circuit-level model of one input channel of two Mackie mixers, solved node
  * by node: the 1604-VLZ Pro (the default) and the CR1604-VLZ before it. Only
@@ -60,7 +60,7 @@
  *     28 V swing in 7 us, under one sample at 96 kHz.
  *   CR1604-VLZ preamp: C105, C106, C120, C128, C129 330p RF filters.
  *   CR1604-VLZ D101, D102 DL4148 from the op-amp inputs down to -16 V: reverse
- *     biased up to full scale on either input, `node tools/clamp-diodes.js`.
+ *     biased up to full scale on either input, `node tools/clamp-diodes.ts`.
  * Metering taps (OL/-20 LED comparators, R138) and everything after U103A
  * (pan, mix buses) are not part of the channel path modelled here.
  *
@@ -709,12 +709,12 @@ function stageC(P) {
 const RFB = 5110, RG_MIN = 3.32;
 // Auto level: channel loudness against Drive, K-weighted (BS.1770), averaged
 // over the four bundled bass samples, line input, 0 dBFS = +18 dBu, in dB at
-// Drive 0, 0.05 ... 1 (tools/autolevel.js). Shifted by +0.23 dB so Drive 0 is
+// Drive 0, 0.05 ... 1 (tools/autolevel.ts). Shifted by +0.23 dB so Drive 0 is
 // exactly unity at 1 kHz (-14.96 dB small-signal gain); the measured value
 // there was 0.23 dB lower because of the coupling caps' low-end roll-off.
 const AUTO_LEVEL_DB = [-15.19, -13.54, -11.63, -9.48, -7.14, -4.63, -1.98, 0.78, 3.62, 6.27, 8.23, 9.57,
   10.48, 11.11, 11.55, 11.91, 12.23, 12.53, 12.8, 13.06, 13.32].map((v) => v + 0.23);
-// The same for the CR1604-VLZ (MIXER=vlz node tools/autolevel.js), shifted by +0.24 dB
+// The same for the CR1604-VLZ (MIXER=vlz node tools/autolevel.ts), shifted by +0.24 dB
 // to its small-signal gain at Drive 0 and 1 kHz, -10.52 dB.
 const VLZ_AUTO_LEVEL_DB = [-10.76, -8.03, -5.31, -2.58, 0.14, 2.86, 5.51, 7.6, 9.07, 10.09, 10.81, 11.32,
   11.69, 11.99, 12.25, 12.48, 12.69, 12.88, 13.04, 13.19, 13.31].map((v) => v + 0.24);
@@ -836,7 +836,7 @@ class Oversampler {
 // 1e-9 V), 3x or 2x (Newton to 1e-8 V). Less oversampling means more aliasing
 // on bright, heavily driven material. 'lite' is not the circuit: a formula of
 // its gain, the C1 shelf and the rail clip, at 4x. Every preset has the same
-// latency (15 samples). tools/quality.js measures each against 'high'.
+// latency (15 samples). tools/quality.ts measures each against 'high'.
 const QUALITY = {
   high: { os: 4, tol: 1e-16 },
   normal: { os: 3, tol: 1e-16 },

@@ -1,13 +1,13 @@
-// JS reference for the null tests: the same steps as ../../tools/render.js,
+// JS reference for the null tests: the same steps as ../../tools/render.ts,
 // but raw float32 out (no 16-bit rounding) and the mono input saved too.
-//   node jsrender.js in.wav|in.f32 in.f32 out.f32 <drive> [oversample=4 | lite | eco | normal | high] [block] [drive2 at-sample]
+//   node jsrender.ts in.wav|in.f32 in.f32 out.f32 <drive> [oversample=4 | lite | eco | normal | high] [block] [drive2 at-sample]
 // A .wav is averaged to mono. A .f32 is one channel, at SR (default 44100).
 // MIXER=vlz renders the CR1604-VLZ instead of the 1604-VLZ Pro.
 // CIRCUIT=ts808|fuzz|tweed renders that colour circuit instead (oversample a number, or lite).
 import fs from 'node:fs';
-import { MackieChannel } from '../../mackie-channel-core.js';
-import { ColourCircuit } from '../../colour-circuits-core.js';
-import { readWav } from '../../tools/wav.js';
+import { MackieChannel } from '../../mackie-channel-core.ts';
+import { ColourCircuit } from '../../colour-circuits-core.ts';
+import { readWav } from '../../tools/wav.ts';
 const [,, inp, inRaw, outRaw, drive, os = '4', block, drive2, at] = process.argv;
 const rawIn = (f) => { const b = fs.readFileSync(f); return { sr: +(process.env.SR || 44100), chans: [new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length))] }; };
 const w = inp.endsWith('.f32') ? rawIn(inp) : readWav(inp);

@@ -1,4 +1,4 @@
-# Colourbox VLZ and Colourbox VLZ Pro: the circuit models in ../mackie-channel-core.js as two VST3s
+# Colourbox VLZ and Colourbox VLZ Pro: the circuit models in ../mackie-channel-core.ts as two VST3s
 # from one source. They differ only in identity and in which mixer the Mackie circuit is.
 #
 #   cmake -S plugin -B plugin/build -DCMAKE_BUILD_TYPE=Release

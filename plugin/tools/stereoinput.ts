@@ -1,12 +1,12 @@
 // Left and right inputs for the stereo null tests, as raw float32:
-//   node stereoinput.js in.wav own|split|rejoin left.f32 right.f32
+//   node stereoinput.ts in.wav own|split|rejoin left.f32 right.f32
 // own:   the file's own two channels
 // split: the file's mono sum on both sides, except that from sample 10940 to two thirds of the
 //        way the right side is that sum backwards. nulltest.sh moves Drive at 10240, so the
 //        sides part while Drive glides, and not on a block edge.
 // rejoin: split, then the mono sum on both sides, over and over, for 25 s more.
 import fs from 'node:fs';
-import { readWav } from '../../tools/wav.js';
+import { readWav } from '../../tools/wav.ts';
 const [,, wav, kind, leftOut, rightOut] = process.argv;
 const { sr, chans } = readWav(wav);
 let left = Float32Array.from(chans[0]), right = Float32Array.from(chans[chans.length - 1]);

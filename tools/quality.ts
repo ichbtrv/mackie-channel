@@ -1,9 +1,9 @@
 // Quality modes against the reference (4x, the 'high' mode): null residual and speed.
-//   node tools/quality.js [config.json]   (MIXER=vlz measures the CR1604-VLZ)
+//   node tools/quality.ts [config.json]   (MIXER=vlz measures the CR1604-VLZ)
 // Each config is { name, opts } passed to MackieChannel. The residual is the
 // difference from the reference, as dB under the reference's RMS and peak.
-import { MackieChannel } from '../mackie-channel-core.js';
-import { readWav } from './wav.js';
+import { MackieChannel } from '../mackie-channel-core.ts';
+import { readWav } from './wav.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 const dir = path.join(import.meta.dirname, '..', 'samples');

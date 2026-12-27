@@ -1,7 +1,7 @@
 // Offline render through the circuit model (mono, as a single channel strip is mono).
-// node tools/render.js <in.wav> <out.wav> <drive 0..1> [outputDb=0] [oversample=4 | lite | eco | normal | high]  (AUTOLEVEL=0 turns auto level off, MIXER=vlz picks the CR1604-VLZ)
-import { MackieChannel } from '../mackie-channel-core.js';
-import { readWav, writeWav } from './wav.js';
+// node tools/render.ts <in.wav> <out.wav> <drive 0..1> [outputDb=0] [oversample=4 | lite | eco | normal | high]  (AUTOLEVEL=0 turns auto level off, MIXER=vlz picks the CR1604-VLZ)
+import { MackieChannel } from '../mackie-channel-core.ts';
+import { readWav, writeWav } from './wav.ts';
 const [,, inp, out, drive, outDb = '0', os = '4'] = process.argv;
 const w = readWav(inp);
 const n = w.chans[0].length, x = new Float32Array(n);

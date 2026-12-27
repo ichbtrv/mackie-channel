@@ -1,4 +1,4 @@
-import { MackieChannel } from './mackie-channel-core.js';
+import { MackieChannel } from './mackie-channel-core.ts';
 
 class MackieChannelProcessor extends AudioWorkletProcessor {
   constructor() { super(); this.ch = null; this.params = {}; this.bypass = false; this.n = 0;

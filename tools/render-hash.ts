@@ -1,13 +1,13 @@
 // One hash of the raw output per circuit, Quality or oversampling, and Drive.
-//   node tools/render-hash.js > before.txt   (refactor)   node tools/render-hash.js > after.txt   diff before.txt after.txt
+//   node tools/render-hash.ts > before.txt   (refactor)   node tools/render-hash.ts > after.txt   diff before.txt after.txt
 // Hashes only compare on the same machine and Node version, so never commit them.
 // What this doesn't cover: docs/internals/02_testing.md
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
-import { MackieChannel } from '../mackie-channel-core.js';
-import { ColourCircuit } from '../colour-circuits-core.js';
-import { readWav } from './wav.js';
+import { MackieChannel } from '../mackie-channel-core.ts';
+import { ColourCircuit } from '../colour-circuits-core.ts';
+import { readWav } from './wav.ts';
 
 const colour = (model) => ({ settings: ['1x', '2x', '4x', 'lite', 'lite2'], create: (sr, opts) => new ColourCircuit(sr, { model, ...opts }) });
 const CIRCUITS = {

@@ -1,7 +1,7 @@
 // Offline render through one of the colour circuits.
-// node tools/colour-render.js <model> <in.wav> <out.wav> <drive 0..1> [oversample=4]  (AUTOLEVEL=0 turns auto level off; QUALITY=lite or lite2)
-import { ColourCircuit } from '../colour-circuits-core.js';
-import { readWav, writeWav } from './wav.js';
+// node tools/colour-render.ts <model> <in.wav> <out.wav> <drive 0..1> [oversample=4]  (AUTOLEVEL=0 turns auto level off; QUALITY=lite or lite2)
+import { ColourCircuit } from '../colour-circuits-core.ts';
+import { readWav, writeWav } from './wav.ts';
 const [,, model, inp, out, drive, os = '4'] = process.argv;
 const w = readWav(inp);
 const n = w.chans[0].length, x = new Float32Array(n);

@@ -1,7 +1,7 @@
 // Do the CR1604-VLZ's clamp diodes D101 and D102 ever conduct? They are left out of the
 // netlist because they don't: this adds them back and prints the most forward voltage each sees.
-//   node tools/clamp-diodes.js
-import { Circuit, stageAVlz, trimResistance, MODELS, DEFAULTS } from '../mackie-channel-core.js';
+//   node tools/clamp-diodes.ts
+import { Circuit, stageAVlz, trimResistance, MODELS, DEFAULTS } from '../mackie-channel-core.ts';
 const fs = 192000, T = 1 / fs;
 function run(input, drive, dbfs, wave) {
   const P = { input, trimOhms: trimResistance(drive, 'vlz') }, amp = DEFAULTS.fullScaleVolts * Math.pow(10, dbfs / 20);

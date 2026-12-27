@@ -1,4 +1,4 @@
-import * as core from '../mackie-channel-core.js';
+import * as core from '../mackie-channel-core.ts';
 const { Netlist, Circuit, MODELS } = core;
 const T = 1 / 88200;
 // 1) inverting amp gain -2

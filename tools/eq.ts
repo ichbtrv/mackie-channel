@@ -1,5 +1,5 @@
 // frequency response of stage B (EQ) for given pot settings
-import * as core from '../mackie-channel-core.js';
+import * as core from '../mackie-channel-core.ts';
 const fs = 96000, T = 1 / fs;
 function resp(P, freqs) {
   return freqs.map((f) => {

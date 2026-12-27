@@ -24,13 +24,13 @@ flowchart LR
 
 ### JS cores
 
-[`mackie-channel-core.js`](../../mackie-channel-core.js) and [`colour-circuits-core.js`](../../colour-circuits-core.js) own the sound: netlists, solver, oversampling, auto level and Quality presets. They must not touch the DOM, Web Audio or Node APIs.
+[`mackie-channel-core.ts`](../../mackie-channel-core.ts) and [`colour-circuits-core.ts`](../../colour-circuits-core.ts) own the sound: netlists, solver, oversampling, auto level and Quality presets. They must not touch the DOM, Web Audio or Node APIs.
 
 ### Web pages
 
 [`index.html`](../../index.html) (the two Mackies) and [`circuits.html`](../../circuits.html) (every circuit) own the controls, playback, meters and scope. They hold no DSP. Vite serves and builds them, and each push to `main` deploys them to GitHub Pages. Why it is built this way is in [ADR 0001](./adr/0001-web-toolchain.md).
 
-Each page has a worklet file, [`mackie-channel-worklet.js`](../../mackie-channel-worklet.js) or [`colour-circuits-worklet.js`](../../colour-circuits-worklet.js), which runs the cores on the audio. [`worklet-node.js`](../../worklet-node.js) loads it.
+Each page has a worklet file, [`mackie-channel-worklet.ts`](../../mackie-channel-worklet.ts) or [`colour-circuits-worklet.ts`](../../colour-circuits-worklet.ts), which runs the cores on the audio. [`worklet-node.ts`](../../worklet-node.ts) loads it.
 
 ### C++ twins
 
@@ -70,9 +70,9 @@ Before you tune the solver, read what was [tried and dropped](./05_quality.md#tr
 
 - **The order of floating-point operations is part of the contract.** Reordering a sum or allowing fused multiply-add breaks the null test. The C++ cores are built with `-ffp-contract=off` for this reason.
 - **Import a worklet with `?worker&url`.** Vite then bundles it and the cores into one script. With plain `?url`, the build ships the file with its imports unresolved.
-- **The oversampling filter taps are a table, not a formula.** `Math.sin` can differ in the last bit from one JavaScript engine build to another, and that made Normal and Eco differ from the C++. `PRESET_TAPS` in the Mackie core is the source. The colour core and `OversamplerTaps.h` hold copies, and `node tools/taps.js` checks them. Any factor other than 2, 3 or 4 is still computed at run time and may not match.
+- **The oversampling filter taps are a table, not a formula.** `Math.sin` can differ in the last bit from one JavaScript engine build to another, and that made Normal and Eco differ from the C++. `PRESET_TAPS` in the Mackie core is the source. The colour core and `OversamplerTaps.h` hold copies, and `node tools/taps.ts` checks them. Any factor other than 2, 3 or 4 is still computed at run time and may not match.
 - **The auto-level tables are measurements.** A change to gain, calibration or a circuit makes them stale. Measure again with the scripts in [Scripts](./03_scripts.md).
-- **The plugin picture has its own baked-in harmonics table.** It doesn't follow a change to a circuit. Check and rewrite it with `node tools/picture-table.js`.
+- **The plugin picture has its own baked-in harmonics table.** It doesn't follow a change to a circuit. Check and rewrite it with `node tools/picture-table.ts`.
 - **`plugin/web/graphics.html` is generated.** Edit `plugin/web/src/` and run `make-graphics.py`.
 
 ## Related

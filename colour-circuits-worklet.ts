@@ -1,5 +1,5 @@
-import { MackieChannel } from './mackie-channel-core.js';
-import { ColourCircuit } from './colour-circuits-core.js';
+import { MackieChannel } from './mackie-channel-core.ts';
+import { ColourCircuit } from './colour-circuits-core.ts';
 
 function makeCircuit({ model, mixer, drive }) {
   return mixer ? new MackieChannel(sampleRate, { mixer, drive, quality: 'eco' }) : new ColourCircuit(sampleRate, { model, drive, oversample: 2 });
