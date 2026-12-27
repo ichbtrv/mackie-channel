@@ -44,7 +44,7 @@ function(colourbox_plugin target)
         PLUGIN_MANUFACTURER_CODE Jhny
         PLUGIN_CODE ${arg_CODE}
         PRODUCT_NAME "${arg_NAME}"
-        ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/../icons/icon-1024.png"
+        ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/../public/icons/icon-1024.png"
         IS_SYNTH FALSE
         NEEDS_MIDI_INPUT FALSE
         NEEDS_MIDI_OUTPUT FALSE

@@ -1,5 +1,5 @@
 // node compare.js a.f32 b.f32 : peak and RMS of a-b relative to a's peak, and bit-identical count
-const fs = require('fs');
+import fs from 'node:fs';
 const rd = (f) => { const b = fs.readFileSync(f); return new Float32Array(b.buffer, b.byteOffset, b.length / 4); };
 const a = rd(process.argv[2]), b = rd(process.argv[3]);
 let pk = 0, dpk = 0, ds = 0, same = 0; const n = Math.min(a.length, b.length);

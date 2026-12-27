@@ -2,10 +2,11 @@
 // 100 Hz sine at -12 dBFS, 4x, auto level on, DC removed.
 //   node tools/picture-table.js               renders every circuit and prints how far the table is from it
 //   node tools/picture-table.js --write vlz   replaces one circuit's part (then run make-graphics.py)
-const fs = require('fs'), path = require('path');
-const { MackieChannel } = require('../mackie-channel-core.js');
-const { ColourCircuit } = require('../colour-circuits-core.js');
-const file = path.join(__dirname, '..', 'plugin', 'web', 'src', 'studies.html');
+import fs from 'node:fs';
+import path from 'node:path';
+import { MackieChannel } from '../mackie-channel-core.js';
+import { ColourCircuit } from '../colour-circuits-core.js';
+const file = path.join(import.meta.dirname, '..', 'plugin', 'web', 'src', 'studies.html');
 const SR = 48000, PERIOD = 480, STEP = 5, POINTS = PERIOD / STEP, DRIVES = 21, SETTLE = 400; // cycles before the one that is kept
 // in the order the picture numbers them
 const CIRCUITS = {

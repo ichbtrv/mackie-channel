@@ -1,4 +1,4 @@
-const core = require('../mackie-channel-core.js');
+import * as core from '../mackie-channel-core.js';
 const mixer = process.env.MIXER || 'vlzpro', { stageA } = core.MIXERS[mixer];
 const P = { input: 'line', trimOhms: core.trimResistance(+process.argv[2], mixer) };
 const fs = 96000, T = 1 / fs, f = +process.argv[3], amp = +process.argv[4];

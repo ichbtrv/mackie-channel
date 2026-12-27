@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Colour Circuits</title>
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icons/favicon.ico" sizes="48x48">
-<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icons/favicon.ico" sizes="48x48">
+<link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="Channel Drive">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -181,14 +181,20 @@ select { font: 13px var(--f-body); background: var(--card); color: var(--ink); b
   </div>
 </div>
 
-<script src="mackie-channel-core.js"></script>
-<script src="colour-circuits-core.js"></script>
-<script>
+<script type="module">
+import * as MC from './mackie-channel-core.js';
+import * as CC from './colour-circuits-core.js';
+import workletUrl from './colour-circuits-worklet.js?worker&url';
+import { openWorkletNode } from './worklet-node.js';
+import bass19 from './samples/19-bass-6a.wav';
+import arabianSub from './samples/arabian-sub-6a.wav';
+import auraBass from './samples/aura-bass-9b.wav';
+import betaBass from './samples/beta-bass-11a.wav';
+
 (() => {
-  const MC = window.MackieChannelCore, CC = window.ColourCircuitsCore;
   const SAMPLES = [
-    ['19 Bass', 'samples/19-bass-6a.wav'], ['Arabian Sub', 'samples/arabian-sub-6a.wav'],
-    ['Aura Bass', 'samples/aura-bass-9b.wav'], ['Beta Bass', 'samples/beta-bass-11a.wav'],
+    ['19 Bass', bass19], ['Arabian Sub', arabianSub],
+    ['Aura Bass', auraBass], ['Beta Bass', betaBass],
   ];
   const CIRCUITS = [
     ['mackie', '1604-VLZ Pro', 'Mackie 1604-VLZ Pro channel: discrete preamp and op-amps.', 'channel TRIM'],
@@ -269,65 +275,28 @@ select { font: 13px var(--f-body); background: var(--card); color: var(--ink); b
   toggle('bypass', 'bypass', push); toggle('loop', 'loop', () => { if (src) src.loop = state.loop; });
 
   /* ---------------- audio ---------------- */
-  let ctx = null, node = null, port = null, sp = null, src = null, buffer = null, playing = false, anIn, anOut;
+  let opening = null, ctx = null, node = null, src = null, buffer = null, playing = false, anIn, anOut;
   const status = (t) => { $('status').textContent = t; };
-  function makeModel(fs, model, drive) {
-    return model in MIXER_OF ? new MC.MackieChannel(fs, { mixer: MIXER_OF[model], drive, quality: 'eco' }) : new CC.ColourCircuit(fs, { model, drive, oversample: 2 });
-  }
   function push() {
-    const msg = { model: state.model, drive: state.drive, bypass: state.bypass };
-    if (port) port.postMessage(msg);
-    if (sp) sp.update(msg);
+    const msg = { model: state.model, mixer: MIXER_OF[state.model], drive: state.drive, bypass: state.bypass };
+    if (node) node.port.postMessage(msg);
   }
-  const workletSource = () => `
-    const MC = (${MC.factory.toString()})(), CC = (${CC.factory.toString()})();
-    const MIXER_OF = ${JSON.stringify(MIXER_OF)};
-    ${makeModel.toString()}
-    class ColourProcessor extends AudioWorkletProcessor {
-      constructor() { super(); this.ch = null; this.model = null; this.drive = 0; this.bypass = false;
-        this.port.onmessage = (e) => { const d = e.data; this.bypass = d.bypass; this.drive = d.drive;
-          if (d.model !== this.model) { this.model = d.model; this.ch = null; }
-          else if (this.ch) this.ch.setParams({ drive: d.drive }); }; }
-      process(inputs, outputs) {
-        const inp = inputs[0], out = outputs[0], n = out[0].length;
-        if (!this.x || this.x.length !== n) { this.x = new Float32Array(n); this.y = new Float32Array(n); }
-        const x = this.x; x.fill(0);
-        for (const c of inp) for (let i = 0; i < n; i++) x[i] += c[i] / inp.length;
-        if (!this.model) { for (const o of out) o.set(x); return true; }
-        if (!this.ch) this.ch = makeModel(sampleRate, this.model, this.drive);
-        this.ch.process(x, this.y);
-        const y = this.bypass ? x : this.y;
-        for (const o of out) o.set(y);
-        return true;
-      }
-    }
-    registerProcessor('colour-circuits', ColourProcessor);`;
-  async function ensureAudio() {
-    if (ctx) { if (ctx.state === 'suspended') await ctx.resume(); return; }
-    ctx = new (window.AudioContext || window.webkitAudioContext)();
+  async function openAudio() {
+    try { ({ ctx, node } = await openWorkletNode(workletUrl, 'colour-circuits')); }
+    catch (err) { opening = null; status(err.message); return false; }
     anIn = ctx.createAnalyser(); anOut = ctx.createAnalyser(); anIn.fftSize = anOut.fftSize = 4096;
-    try {
-      const url = URL.createObjectURL(new Blob([workletSource()], { type: 'application/javascript' }));
-      await ctx.audioWorklet.addModule(url);
-      node = new AudioWorkletNode(ctx, 'colour-circuits', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] });
-      port = node.port;
-    } catch (err) {
-      node = ctx.createScriptProcessor(1024, 2, 2);
-      sp = { m: null, key: null, update(msg) { if (msg.model !== this.key) { this.key = msg.model; this.m = makeModel(ctx.sampleRate, msg.model, msg.drive); } else this.m.setParams({ drive: msg.drive }); } };
-      const xm = new Float32Array(1024), ym = new Float32Array(1024);
-      node.onaudioprocess = (e) => {
-        const ib = e.inputBuffer, ob = e.outputBuffer; xm.fill(0);
-        for (let c = 0; c < ib.numberOfChannels; c++) { const d = ib.getChannelData(c); for (let i = 0; i < 1024; i++) xm[i] += d[i] / ib.numberOfChannels; }
-        sp.m.process(xm, ym);
-        for (let c = 0; c < ob.numberOfChannels; c++) ob.getChannelData(c).set(state.bypass ? xm : ym);
-      };
-    }
     node.connect(anOut); anOut.connect(ctx.destination);
     push();
     requestAnimationFrame(frame);
+    return true;
+  }
+  async function ensureAudio() {
+    if (ctx && ctx.state === 'suspended') await ctx.resume();
+    opening ||= openAudio();
+    return opening;
   }
   async function loadArrayBuffer(ab, name) {
-    await ensureAudio();
+    if (!await ensureAudio()) return;
     try { buffer = await ctx.decodeAudioData(ab); }
     catch { status(`Could not decode ${name}. Try a WAV, AIFF or MP3 file.`); return; }
     status(`${name} · ${buffer.duration.toFixed(2)} s`);
@@ -340,7 +309,7 @@ select { font: 13px var(--f-body); background: var(--card); color: var(--ink); b
     src.connect(node); src.connect(anIn); src.start(); playing = true; $('play').textContent = '■ Stop';
     src.onended = () => { if (!state.loop) stop(); };
   }
-  $('play').onclick = async () => { await ensureAudio(); if (playing) stop(); else if (buffer) start(); else status('Pick a sample first.'); };
+  $('play').onclick = async () => { if (!await ensureAudio()) return; if (playing) stop(); else if (buffer) start(); else status('Pick a sample first.'); };
 
   const list = $('sample-list');
   SAMPLES.forEach(([name, url]) => {
@@ -348,7 +317,7 @@ select { font: 13px var(--f-body); background: var(--card); color: var(--ink); b
     b.onclick = async () => {
       list.querySelectorAll('.btn').forEach((x) => x.setAttribute('aria-pressed', x === b));
       try { const r = await fetch(url); if (!r.ok) throw 0; await loadArrayBuffer(await r.arrayBuffer(), name); }
-      catch { status(`Couldn't load ${name}. If you opened this page as a local file, drop the WAV in instead.`); }
+      catch { status(`Couldn't load ${name}. Check your connection, or drop a WAV in instead.`); }
     };
     list.appendChild(b);
   });

@@ -3,7 +3,7 @@
 // After the switch the right output is a copy of the left, so the step it adds is the difference
 // in the last sample where the two outputs still differ. Exits 1 if that is over ChannelPair.h's
 // rejoinWithin, or if the outputs still differ in the last second, so the switch never came.
-const fs = require('fs');
+import fs from 'node:fs';
 const rd = (f) => { const b = fs.readFileSync(f); return new Float32Array(b.buffer, b.byteOffset, b.length / 4); };
 const [inL, inR, outL, outR] = process.argv.slice(2, 6).map(rd), sr = +process.argv[6];
 const rejoinWithin = 2 ** -22;

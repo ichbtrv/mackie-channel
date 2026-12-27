@@ -4,10 +4,10 @@
 // A .wav is averaged to mono. A .f32 is one channel, at SR (default 44100).
 // MIXER=vlz renders the CR1604-VLZ instead of the 1604-VLZ Pro.
 // CIRCUIT=ts808|fuzz|tweed renders that colour circuit instead (oversample a number, or lite).
-const fs = require('fs');
-const { MackieChannel } = require('../../mackie-channel-core.js');
-const { ColourCircuit } = require('../../colour-circuits-core.js');
-const { readWav } = require('../../tools/wav.js');
+import fs from 'node:fs';
+import { MackieChannel } from '../../mackie-channel-core.js';
+import { ColourCircuit } from '../../colour-circuits-core.js';
+import { readWav } from '../../tools/wav.js';
 const [,, inp, inRaw, outRaw, drive, os = '4', block, drive2, at] = process.argv;
 const rawIn = (f) => { const b = fs.readFileSync(f); return { sr: +(process.env.SR || 44100), chans: [new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length))] }; };
 const w = inp.endsWith('.f32') ? rawIn(inp) : readWav(inp);

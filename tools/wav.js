@@ -1,4 +1,4 @@
-const fs = require('fs');
+import fs from 'node:fs';
 function readWav(path) {
   const b = fs.readFileSync(path); let p = 12, fmt, data;
   while (p < b.length - 8) { const id = b.toString('ascii', p, p + 4), sz = b.readUInt32LE(p + 4);
@@ -19,4 +19,4 @@ function writeWav(path, sr, chans) {
   for (let i = 0; i < n; i++) for (let c = 0; c < ch; c++) b.writeInt16LE(Math.max(-32768, Math.min(32767, Math.round(chans[c][i] * 32767))), 44 + (i * ch + c) * 2);
   fs.writeFileSync(path, b);
 }
-module.exports = { readWav, writeWav };
+export { readWav, writeWav };

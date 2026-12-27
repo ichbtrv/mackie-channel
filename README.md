@@ -10,15 +10,16 @@ Clipping, asymmetry and recovery come from solving the circuit for every sample,
 
 - **In a browser:** [the Mackie channels](https://johnnyhawk02.github.io/mackie-channel/) or [every circuit](https://johnnyhawk02.github.io/mackie-channel/circuits.html). These demos are hosted by the upstream project, so they can differ from this repo.
 - **In a DAW:** Colourbox VLZ and Colourbox VLZ Pro, two VST3 plugins for Macs with Apple silicon, one per mixer. Start with the [user guide](docs/user/README.md).
-- **From this repo:** serve the folder and open `http://localhost:8000/`.
+- **From this repo:** with Node and [pnpm](https://pnpm.io/installation) installed, run this and open the address it prints.
 
   ```sh
-  python3 -m http.server 8000
+  pnpm install
+  pnpm dev
   ```
 
 ## Render a file
 
-You need Node. There is nothing to install.
+You need [Node](docs/operations/00_development.md#prerequisites). There is nothing else to install.
 
 ```sh
 node tools/render.js samples/19-bass-6a.wav out.wav 0.6
@@ -30,10 +31,10 @@ The last number is Drive, from 0 to 1. This writes a 16-bit mono file at 4x over
 
 ## Use the core in your own code
 
-`mackie-channel-core.js` has no dependencies and no UI or Web Audio code.
+`mackie-channel-core.js` is an ES module with no dependencies and no UI or Web Audio code.
 
 ```js
-const { MackieChannel } = require('./mackie-channel-core.js');
+import { MackieChannel } from './mackie-channel-core.js';
 
 const channel = new MackieChannel(48000, { quality: 'high', drive: 0.6 });
 const output = channel.process(input, new Float32Array(input.length));
@@ -59,4 +60,4 @@ channel.setParams({ drive: 0.8 });
 
 ## Icon
 
-Edit `icons/icon.svg`, the master, then export the other files in `icons/` again. `icon-maskable.svg` is the version for app icons that get cropped.
+Edit `public/icons/icon.svg`, the master, then export the other files in `public/icons/` again. `icon-maskable.svg` is the version for app icons that get cropped.

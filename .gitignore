@@ -1,2 +1,4 @@
 plugin/build/
 .resources
+node_modules/
+dist/

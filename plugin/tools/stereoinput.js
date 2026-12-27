@@ -5,8 +5,8 @@
 //        way the right side is that sum backwards. nulltest.sh moves Drive at 10240, so the
 //        sides part while Drive glides, and not on a block edge.
 // rejoin: split, then the mono sum on both sides, over and over, for 25 s more.
-const fs = require('fs');
-const { readWav } = require('../../tools/wav.js');
+import fs from 'node:fs';
+import { readWav } from '../../tools/wav.js';
 const [,, wav, kind, leftOut, rightOut] = process.argv;
 const { sr, chans } = readWav(wav);
 let left = Float32Array.from(chans[0]), right = Float32Array.from(chans[chans.length - 1]);

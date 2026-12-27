@@ -1,5 +1,5 @@
 ---
-description: Build the web app with Vite and npm, bundle the AudioWorklet from ES modules, run the TypeScript cores directly in Node, and share one solver.
+description: Build the web app with Vite and pnpm, bundle the AudioWorklet from ES modules, run the TypeScript cores directly in Node, and share one solver.
 issue: https://github.com/ichbtrv/mackie-channel/issues/8
 status: accepted
 last_updated: 2026-12-26
@@ -20,7 +20,7 @@ The cores, scripts and pages move to TypeScript ([#8](https://github.com/ichbtrv
 | Point | Choice |
 | --- | --- |
 | Bundler | Vite, with its React and Tailwind plugins |
-| Package manager | npm, with a committed lockfile |
+| Package manager | pnpm, with a committed lockfile and its version pinned in `package.json` |
 | Worklet | Its own ES module entry, imported with `?worker&url` |
 | Node scripts | Node runs the `.ts` files itself, from 24.12 |
 | Solver | One shared module: the Mackie solver plus the triode |
@@ -79,7 +79,7 @@ Not proven: how much work the types are, the Pages deployment, and the solver's 
 ## Alternatives
 
 - **esbuild with the Tailwind CLI:** fewer packages, but we would write the dev server, HTML and asset handling that Vite includes.
-- **pnpm, Yarn or Bun:** one more tool to install, with no gain for one small package.
+- **npm, Yarn or Bun:** the maintainer chose pnpm. npm comes with Node, so it would have been one tool less to install.
 - **Keep `factory.toString()`:** rules out imports, and so a shared solver, and depends on what the compiler emits.
 - **Vite's plain `?url` import for the worklet:** in the prototype it shipped the raw TypeScript, with its imports unresolved.
 - **`tsx`, or compiling before running scripts:** adds a dependency or a build step to every measurement and null test.
@@ -89,8 +89,8 @@ Not proven: how much work the types are, the Pages deployment, and the solver's 
 ## Consequences
 
 - A solver change is made once in JS and once in C++, and now affects every circuit, so check them all.
-- The pages need `npm ci` and a dev server or a build. Serving the repo root no longer works.
+- The pages need pnpm, `pnpm install`, and a dev server or a build. Serving the repo root no longer works.
 - The scripts and null test still need only Node, but now 24.12 or newer.
 - The app needs HTTPS or `localhost`, because browsers offer AudioWorklet only there. Opening it over plain HTTP from another device won't play.
 - The browser floor becomes Tailwind 4's: Chrome 111, Safari 16.4 and Firefox 128.
-- A maintainer must set the Pages source to GitHub Actions once, in the repo settings.
+- The Pages source has to be GitHub Actions. That is a repo setting, which no file shows.
