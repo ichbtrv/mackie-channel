@@ -61,3 +61,4 @@ What gets easier, what gets harder, and what this rules out.
 List each one as a link with its status.
 
 - [0001. Web toolchain](./0001-web-toolchain.md): `accepted`
+- [0002. Solve left and right together, and stay bit-exact](./0002-solve-stereo-together.md): `proposed`
