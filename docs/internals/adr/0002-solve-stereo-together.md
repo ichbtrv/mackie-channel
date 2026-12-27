@@ -1,7 +1,7 @@
 ---
 description: Keep JS and C++ bit-exact, and cut the plugin's stereo cost by solving left and right together.
 issue: https://github.com/ichbtrv/mackie-channel/issues/7
-status: proposed
+status: accepted
 last_updated: 2026-12-27
 ---
 
