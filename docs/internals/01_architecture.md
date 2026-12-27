@@ -4,7 +4,7 @@ description: The main components, how they fit together, and the decisions behin
 
 # Architecture
 
-Two JavaScript circuit-simulation cores with no dependencies. Two web pages, a set of Node scripts and, through C++ twins, a VST3 plugin all run the same models.
+Two TypeScript circuit-simulation cores with no dependencies. Two web pages, a set of Node scripts and, through C++ twins, a VST3 plugin all run the same models.
 
 ## Overview
 
@@ -24,7 +24,7 @@ flowchart LR
 
 ### JS cores
 
-[`mackie-channel-core.ts`](../../mackie-channel-core.ts) and [`colour-circuits-core.ts`](../../colour-circuits-core.ts) own the sound: netlists, solver, oversampling, auto level and Quality presets. They must not touch the DOM, Web Audio or Node APIs.
+[`mackie-channel-core.ts`](../../mackie-channel-core.ts) and [`colour-circuits-core.ts`](../../colour-circuits-core.ts) own the sound: netlists, solver, oversampling, auto level and Quality presets. They must not touch the DOM, Web Audio or Node APIs, and `pnpm typecheck` fails if they do.
 
 ### Web pages
 
@@ -69,6 +69,7 @@ Before you tune the solver, read what was [tried and dropped](./05_quality.md#tr
 ## Constraints & traps
 
 - **The order of floating-point operations is part of the contract.** Reordering a sum or allowing fused multiply-add breaks the null test. The C++ cores are built with `-ffp-contract=off` for this reason.
+- **Node and Vite only strip the types,** so a class field needs `declare`. Without it the field is real code, which sets it to `undefined` before the constructor runs.
 - **Import a worklet with `?worker&url`.** Vite then bundles it and the cores into one script. With plain `?url`, the build ships the file with its imports unresolved.
 - **The oversampling filter taps are a table, not a formula.** `Math.sin` can differ in the last bit from one JavaScript engine build to another, and that made Normal and Eco differ from the C++. `PRESET_TAPS` in the Mackie core is the source. The colour core and `OversamplerTaps.h` hold copies, and `node tools/taps.ts` checks them. Any factor other than 2, 3 or 4 is still computed at run time and may not match.
 - **The auto-level tables are measurements.** A change to gain, calibration or a circuit makes them stale. Measure again with the scripts in [Scripts](./03_scripts.md).

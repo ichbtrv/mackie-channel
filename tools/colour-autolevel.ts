@@ -2,10 +2,11 @@
 // of the bundled bass samples through each circuit at each Drive step, relative
 // to the input. node tools/colour-autolevel.ts -> paste into AUTO_LEVEL_DB
 import path from 'node:path';
-import { ColourCircuit } from '../colour-circuits-core.ts';
+import { ColourCircuit, type Model } from '../colour-circuits-core.ts';
+import { envColourQuality } from './args.ts';
 import { readWav } from './wav.ts';
-function kweight(x, fs) { // BS.1770 pre-filter (shelf) + RLB high-pass, bilinear from the analog prototypes
-  const biq = (b, a) => { const y = new Float64Array(x.length); let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+function kweight(x: Float32Array | Float64Array, fs: number) { // BS.1770 pre-filter (shelf) + RLB high-pass, bilinear from the analog prototypes
+  const biq = (b: number[], a: number[]) => { const y = new Float64Array(x.length); let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
     for (let i = 0; i < x.length; i++) { const v = b[0] * x[i] + b[1] * x1 + b[2] * x2 - a[1] * y1 - a[2] * y2; x2 = x1; x1 = x[i]; y2 = y1; y1 = v; y[i] = v; } return y; };
   // shelf
   let f0 = 1681.974450955533, G = 3.999843853973347, Q = 0.7071752369554196;
@@ -16,13 +17,13 @@ function kweight(x, fs) { // BS.1770 pre-filter (shelf) + RLB high-pass, bilinea
   const s2 = [1, -2, 1], s2a = [1, 2 * (K * K - 1) / a0, (1 - K / Q + K * K) / a0];
   x = biq(s1, s1a); return (x = biq(s2, s2a));
 }
-const loud = (x, fs) => { const k = kweight(x, fs); let s = 0; for (const v of k) s += v * v; return 10 * Math.log10(s / k.length); };
+const loud = (x: Float32Array | Float64Array, fs: number) => { const k = kweight(x, fs); let s = 0; for (const v of k) s += v * v; return 10 * Math.log10(s / k.length); };
 const names = ['19-bass-6a', 'arabian-sub-6a', 'aura-bass-9b', 'beta-bass-11a'];
 const src = names.map((n) => { const w = readWav(path.join(import.meta.dirname, '../samples', n + '.wav')); return { sr: w.sr, x: Float32Array.from(w.chans[0]) }; });
-const steps = 20, out = {};
-const quality = process.env.QUALITY; // QUALITY=lite measures the lite tables
-for (const model of ['ts808', 'fuzz', 'tweed']) {
-  const table = [];
+const steps = 20, out: Partial<Record<Model, number[]>> = {};
+const quality = envColourQuality(); // QUALITY=lite measures the lite tables
+for (const model of ['ts808', 'fuzz', 'tweed'] as const) {
+  const table: number[] = [];
   for (let s = 0; s <= steps; s++) {
     const d = s / steps; let sum = 0;
     for (const { sr, x } of src) {

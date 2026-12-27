@@ -1,13 +1,14 @@
 import * as core from '../mackie-channel-core.ts';
-const mixer = process.env.MIXER || 'vlzpro', { stageA } = core.MIXERS[mixer];
-const P = { input: 'line', trimOhms: core.trimResistance(1, mixer) };
+import { envMixer } from './args.ts';
+const mixer = envMixer() || 'vlzpro', { stageA } = core.MIXERS[mixer];
+const P: core.StageAValues = { input: 'line', trimOhms: core.trimResistance(1, mixer) };
 const fs = 96000, T = 1 / fs;
 const A = new core.Circuit(stageA(P), T);
 const u = new Float64Array([0, 0, 16, -16]); A.settle(u, T);
 for (let n = 0; n < 10; n++) { u[0] = 0.087 * Math.sin(2 * Math.PI * 1000 * n / fs); A.step(u); }
 // now instrument step 10
 u[0] = 0.087 * Math.sin(2 * Math.PI * 1000 * 10 / fs);
-const orig = A.residual.bind(A); let calls = [];
+const orig = A.residual.bind(A); let calls: string[] = [];
 A.residual = function (f) { const r = orig(f); calls.push(r.toExponential(2)); return r; };
 const ok = A._solve(u, 40);
 console.log('ok', ok, 'norms', calls.join(' '));

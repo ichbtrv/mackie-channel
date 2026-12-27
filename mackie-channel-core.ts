@@ -79,6 +79,9 @@ const CLAMP_G = 0.1, CLAMP_W = 0.002;
 // Device data. Where a number is not from a datasheet or published model it
 // is marked ASSUMED, with the reason.
 // ===========================================================================
+interface Bjt { type: 'pnp' | 'npn'; Is: number; Bf: number; Br: number; Vaf: number }
+interface Diode { Is: number; N: number }
+interface OpAmp { gbw: number; sr: number; a0: number; headroom: number; cc: number; rout: number }
 const MODELS = {
   // MMBT4403 / 2N4403: Fairchild SPICE model (LTspice standard.bjt).
   MMBT4403: { type: 'pnp', Is: 650.6e-18, Bf: 216.2, Br: 3.578, Vaf: 115.7 },
@@ -100,24 +103,43 @@ const MODELS = {
   // either datasheet; typical for this class of bipolar output stage).
   NJM2068: { gbw: 27e6, sr: 6e6, a0: Math.pow(10, 110 / 20), headroom: 1.5, cc: 30e-12, rout: 50 },
   NJM4560: { gbw: 10e6, sr: 4e6, a0: Math.pow(10, 100 / 20), headroom: 1.0, cc: 30e-12, rout: 50 },
-};
+} satisfies Record<string, Bjt | Diode | OpAmp>;
+type OpAmpName = { [K in keyof typeof MODELS]: (typeof MODELS)[K] extends OpAmp ? K : never }[keyof typeof MODELS];
 
 // ===========================================================================
 // Netlist
 // ===========================================================================
+type Resistance = number | (() => number);
+type VariableResistor = { k: 'RV'; a: string; b: string; r: () => number; g0: number };
+type NodeFields = { a?: string; b?: string; c?: string | number; e?: string; p?: string; n?: string; x?: string; o?: string };
+type Part = NodeFields & (
+  | { k: 'R'; a: string; b: string; r: Resistance }
+  | VariableResistor
+  | { k: 'C'; a: string; b: string; c: number; be: boolean }
+  | { k: 'L'; a: string; b: string; l: number; be: boolean }
+  | { k: 'V'; a: string; idx: number }
+  | { k: 'D'; a: string; b: string; m: Diode }
+  | { k: 'Q'; c: string; b: string; e: string; m: Bjt }
+  | { k: 'GM'; p: string; n: string; x: string; gm: number }
+  | { k: 'CLAMP'; x: string; hi: number; lo: number }
+  | { k: 'BUF'; x: string; o: string; g: number }
+);
 class Netlist {
+  declare els: Part[];
+  declare inputs: string[];
+  declare outputs: Record<string, string>;
   constructor() { this.els = []; this.inputs = []; this.outputs = {}; }
-  R(a, b, r) { this.els.push({ k: 'R', a, b, r }); }
+  R(a: string, b: string, r: Resistance) { this.els.push({ k: 'R', a, b, r }); }
   // variable resistor (a pot moved while running): stamped at its value from
   // the last matrix build, plus a linear port carrying the difference
-  RV(a, b, r) { this.els.push({ k: 'RV', a, b, r }); }
-  C(a, b, c, stiff) { this.els.push({ k: 'C', a, b, c, be: !!stiff }); }
-  L(a, b, l, stiff) { this.els.push({ k: 'L', a, b, l, be: !!stiff }); }
-  V(name, a) { this.inputs.push(name); this.els.push({ k: 'V', a, idx: this.inputs.length - 1 }); }
-  D(a, b, m) { this.els.push({ k: 'D', a, b, m }); }
-  Q(c, b, e, m) { this.els.push({ k: 'Q', c, b, e, m }); }
+  RV(a: string, b: string, r: () => number) { this.els.push({ k: 'RV', a, b, r, g0: 0 }); }
+  C(a: string, b: string, c: number, stiff?: boolean) { this.els.push({ k: 'C', a, b, c, be: !!stiff }); }
+  L(a: string, b: string, l: number, stiff?: boolean) { this.els.push({ k: 'L', a, b, l, be: !!stiff }); }
+  V(name: string, a: string) { this.inputs.push(name); this.els.push({ k: 'V', a, idx: this.inputs.length - 1 }); }
+  D(a: string, b: string, m: Diode) { this.els.push({ k: 'D', a, b, m }); }
+  Q(c: string, b: string, e: string, m: Bjt) { this.els.push({ k: 'Q', c, b, e, m }); }
   // op-amp: rails are the numeric supply voltages
-  U(name, inP, inN, out, m, vcc, vee) {
+  U(name: string, inP: string, inN: string, out: string, m: OpAmpName, vcc: number, vee: number) {
     const x = name + '.x';
     const M = MODELS[m];
     // integrator stage: gm into the compensation capacitance, finite DC gain
@@ -128,13 +150,13 @@ class Netlist {
     this.els.push({ k: 'CLAMP', x, hi: vcc - M.headroom, lo: vee + M.headroom });
     this.els.push({ k: 'BUF', x, o: out, g: 1 / M.rout });
   }
-  out(name, node) { this.outputs[name] = node; }
+  out(name: string, node: string) { this.outputs[name] = node; }
 }
 
 // ===========================================================================
 // Small dense linear algebra
 // ===========================================================================
-function invert(A, n) { // Gauss-Jordan, returns new Float64Array
+function invert(A: Float64Array, n: number) { // Gauss-Jordan, returns new Float64Array
   const M = new Float64Array(n * 2 * n);
   for (let i = 0; i < n; i++) { for (let j = 0; j < n; j++) M[i * 2 * n + j] = A[i * n + j]; M[i * 2 * n + n + i] = 1; }
   const w = 2 * n;
@@ -160,21 +182,53 @@ function invert(A, n) { // Gauss-Jordan, returns new Float64Array
 //                   vr = Ah*J + Au*u + Ai*i (reactive branch voltages)
 //                   y  = Oh*J + Ou*u + Oi*i (named outputs)
 // ===========================================================================
+interface Port { va: number; vb: number; ia: number; ib: number }
+type Device =
+  | { k: 'D'; p: number; Is: number; nvt: number }
+  | { k: 'Q'; p: number; Is: number; Bf: number; Br: number; Vaf: number }
+  | { k: 'RV'; p: number; el: VariableResistor }
+  | { k: 'CL'; p: number; hi: number; lo: number };
+interface Reactive { a: number; b: number; k: 'C' | 'L'; val: number; be: boolean; g: number }
 class Circuit {
-  constructor(net, T) {
+  declare net: Netlist;
+  declare nodeIndex: Map<string | number, number>;
+  declare N: number; declare nn: number; declare q: number; declare m: number; declare r: number;
+  declare ports: Port[]; declare devs: Device[]; declare reac: Reactive[];
+  declare clampsOnly: boolean;
+  declare RV: Extract<Device, { k: 'RV' }>[]; declare RVg: Float64Array;
+  declare QA: Float64Array; declare DA: Float64Array; declare CA: Float64Array;
+  declare lim: Int8Array; declare limA: Float64Array; declare limB: Float64Array;
+  declare outNames: string[]; declare outNodes: number[];
+  declare T: number; declare tol: number;
+  declare fine?: Circuit; declare dirty?: boolean;
+  declare factored: boolean;
+  declare Dh: Float64Array; declare Du: Float64Array; declare K: Float64Array;
+  declare Ah: Float64Array; declare Au: Float64Array; declare Ai: Float64Array;
+  declare Oh: Float64Array; declare Ou: Float64Array; declare Oi: Float64Array;
+  declare sP: SparseRows; declare sR: SparseRows; declare sO: SparseRows;
+  declare J: Float64Array; declare v: Float64Array; declare i: Float64Array; declare p: Float64Array;
+  declare f: Float64Array; declare jac: Float64Array; declare dI: Float64Array; declare dx: Float64Array;
+  declare y: Float64Array; declare vr: Float64Array; declare perm: Int32Array; declare invPiv: Float64Array;
+  declare z: Float64Array;
+  declare vtmp: Float64Array; declare ftmp: Float64Array; declare sx: Float64Array;
+  declare physI: Float64Array; declare vSave: Float64Array; declare uPrev: Float64Array;
+  declare iters: number; declare fails: number; declare substeps: number;
+  declare contract: number; declare lastNorm: number;
+
+  constructor(net: Netlist, T: number) {
     this.net = net;
     // node numbering
-    const idx = new Map(); idx.set('0', -1);
-    const node = (n) => { if (!idx.has(n)) idx.set(n, idx.size - 1); return idx.get(n); };
-    for (const e of net.els) for (const f of ['a', 'b', 'c', 'e', 'p', 'n', 'x', 'o']) if (e[f] !== undefined) node(e[f]);
+    const idx = new Map<string | number, number>(); idx.set('0', -1);
+    const node = (n: string | number) => { let i = idx.get(n); if (i === undefined) { i = idx.size - 1; idx.set(n, i); } return i; };
+    for (const e of net.els) for (const f of ['a', 'b', 'c', 'e', 'p', 'n', 'x', 'o'] as const) if (e[f] !== undefined) node(e[f]);
     for (const k in net.outputs) node(net.outputs[k]);
     this.nodeIndex = idx;
     const nn = idx.size - 1, nv = net.inputs.length, N = nn + nv;
     this.N = N; this.nn = nn; this.q = nv;
     // ports and reactive elements
-    const ports = []; // {va, vb, ia, ib}
-    const devs = [];
-    const reac = []; // {a, b, g, type}
+    const ports: Port[] = []; // {va, vb, ia, ib}
+    const devs: Device[] = [];
+    const reac: Reactive[] = []; // {a, b, g, type}
     for (const e of net.els) {
       if (e.k === 'D') { devs.push({ k: 'D', p: ports.length, Is: e.m.Is, nvt: e.m.N * VT }); ports.push({ va: node(e.a), vb: node(e.b), ia: node(e.a), ib: node(e.b) }); }
       else if (e.k === 'Q') {
@@ -187,10 +241,10 @@ class Circuit {
         ports.push(p1, p2);
       } else if (e.k === 'CLAMP') { devs.push({ k: 'CL', p: ports.length, hi: e.hi, lo: e.lo }); ports.push({ va: node(e.x), vb: -1, ia: node(e.x), ib: -1 }); }
       else if (e.k === 'RV') { devs.push({ k: 'RV', p: ports.length, el: e }); ports.push({ va: node(e.a), vb: node(e.b), ia: node(e.a), ib: node(e.b) }); }
-      else if (e.k === 'C' || e.k === 'L') reac.push({ a: node(e.a), b: node(e.b), k: e.k, val: e.k === 'C' ? e.c : e.l, be: e.be });
+      else if (e.k === 'C' || e.k === 'L') reac.push({ a: node(e.a), b: node(e.b), k: e.k, val: e.k === 'C' ? e.c : e.l, be: e.be, g: 0 });
     }
     this.ports = ports; this.devs = devs; this.reac = reac;
-    const qa = [], da = [], ca = [], rv = [], lim = new Int8Array(ports.length);
+    const qa: number[] = [], da: number[] = [], ca: number[] = [], rv: Extract<Device, { k: 'RV' }>[] = [], lim = new Int8Array(ports.length);
     for (const d of devs) {
       if (d.k === 'Q') { qa.push(d.p, d.Is, d.Bf, d.Br, d.Vaf); lim[d.p] = 1; lim[d.p + 1] = 1; }
       else if (d.k === 'D') { da.push(d.p, d.Is, d.nvt); lim[d.p] = 2; }
@@ -209,20 +263,24 @@ class Circuit {
     this.setT(T);
   }
 
-  gOf(re, T) {
+  gOf(re: Reactive, T: number) {
     if (re.k === 'C') return re.be ? re.val / T : 2 * re.val / T;
     return re.be ? T / re.val : T / (2 * re.val);
   }
 
   // (Re)build matrices for time step T with current element values.
-  setT(T) {
+  setT(T: number) {
     this.T = T;
     if (this.fine) this.fine.dirty = true;
     const { N, nn, net } = this;
-    const node = (n) => this.nodeIndex.get(n);
+    const node = (n: string) => {
+      const i = this.nodeIndex.get(n);
+      if (i === undefined) throw new Error(`node '${n}' was added to the netlist after this circuit was built. Build a new Circuit.`);
+      return i;
+    };
     const M = new Float64Array(N * N);
-    const add = (i, j, v) => { if (i >= 0 && j >= 0) M[i * N + j] += v; };
-    const stampG = (a, b, g) => { add(a, a, g); add(b, b, g); add(a, b, -g); add(b, a, -g); };
+    const add = (i: number, j: number, v: number) => { if (i >= 0 && j >= 0) M[i * N + j] += v; };
+    const stampG = (a: number, b: number, g: number) => { add(a, a, g); add(b, b, g); add(a, b, -g); add(b, a, -g); };
     for (const e of net.els) {
       if (e.k === 'R') stampG(node(e.a), node(e.b), 1 / (typeof e.r === 'function' ? e.r() : e.r));
       else if (e.k === 'RV') { e.g0 = 1 / e.r(); stampG(node(e.a), node(e.b), e.g0); }
@@ -236,11 +294,11 @@ class Circuit {
     for (let i = 0; i < nn; i++) M[i * N + i] += 1e-12;
     const S = invert(M, N);
     // incidence helpers: rows of S picked by a voltage incidence (va - vb)
-    const rowDiff = (va, vb, out) => { for (let j = 0; j < N; j++) out[j] = (va >= 0 ? S[va * N + j] : 0) - (vb >= 0 ? S[vb * N + j] : 0); };
-    const colDiff = (row, ia, ib) => (ia >= 0 ? row[ia] : 0) - (ib >= 0 ? row[ib] : 0);
+    const rowDiff = (va: number, vb: number, out: Float64Array) => { for (let j = 0; j < N; j++) out[j] = (va >= 0 ? S[va * N + j] : 0) - (vb >= 0 ? S[vb * N + j] : 0); };
+    const colDiff = (row: Float64Array, ia: number, ib: number) => (ia >= 0 ? row[ia] : 0) - (ib >= 0 ? row[ib] : 0);
     const { m, r, q } = this, o = this.outNodes.length;
     const tmp = new Float64Array(N);
-    const build = (rows, getRow) => {
+    const build = (rows: number, getRow: (k: number, out: Float64Array) => void): [Float64Array, Float64Array, Float64Array] => {
       const H = new Float64Array(rows * r), U = new Float64Array(rows * q), I = new Float64Array(rows * m);
       for (let k = 0; k < rows; k++) {
         getRow(k, tmp);
@@ -313,7 +371,7 @@ class Circuit {
   }
 
   // residual f = v - p - K i(v) at this.v; returns squared norm
-  residual(f) {
+  residual(f: Float64Array) {
     const { m, K, v, i, p } = this;
     this.evalDevices();
     let nrm = 0;
@@ -348,7 +406,7 @@ class Circuit {
   // Solve one time step for inputs u. Returns iteration count.
   // Newton with a reused (chord) Jacobian while it converges fast, a fresh
   // Jacobian when it does not, and backtracking on the residual norm.
-  _solve(u, maxIt) {
+  _solve(u: Float64Array, maxIt: number) {
     const { m, r, q, J, v, p, f, dx, lim, limA, limB } = this;
     const z = this.z; z.set(J); for (let j = 0; j < q; j++) z[r + j] = u[j];
     sparseMul(this.sP, z, p);
@@ -420,7 +478,7 @@ class Circuit {
   }
 
   // reactive branch voltages and currents, outputs, state update
-  _finish(u) {
+  _finish(u: Float64Array) {
     const { r, q, J, i, vr, reac, physI, z } = this;
     z.set(J); for (let j = 0; j < q; j++) z[r + j] = u[j]; z.set(i, r + q);
     sparseMul(this.sR, z, vr);
@@ -435,7 +493,7 @@ class Circuit {
   }
 
   // set the history sources from a physical state (branch v and i)
-  importState(vr, ir, v) {
+  importState(vr: Float64Array, ir: Float64Array, v: Float64Array) {
     this.reac.forEach((re, k) => {
       const g = re.g;
       if (re.k === 'C') this.J[k] = re.be ? -g * vr[k] : -(g * vr[k] + ir[k]);
@@ -456,7 +514,7 @@ class Circuit {
 
   // One time step. If Newton fails (a hard switching event inside the step),
   // the step is redone as 8 sub-steps on a finer grid, recursively.
-  step(u, depth = 0) {
+  step(u: Float64Array, depth = 0) {
     this.vSave.set(this.v);
     if (this._solve(u, 40)) { this._finish(u); return; }
     if (depth >= 2) { this.fails++; this._finish(u); return; }
@@ -483,7 +541,7 @@ class Circuit {
 
   // Settle to the DC operating point: backward-Euler steps with a long time
   // step, then switch back to the audio time step keeping the state.
-  settle(u, T) {
+  settle(u: Float64Array, T: number) {
     const keep = this.reac.map((re) => re.be);
     this.reac.forEach((re) => { re.be = true; });
     this.setT(1e-3);
@@ -505,8 +563,9 @@ class Circuit {
 }
 
 // row-compressed copy of side-by-side dense blocks [[M, cols], ...], zeros dropped
-function sparseRows(rows, blocks) {
-  const ptr = new Int32Array(rows + 1), col = [], val = [];
+type SparseRows = ReturnType<typeof sparseRows>;
+function sparseRows(rows: number, blocks: [Float64Array, number][]) {
+  const ptr = new Int32Array(rows + 1), col: number[] = [], val: number[] = [];
   for (let k = 0; k < rows; k++) {
     let off = 0;
     for (const [M, w] of blocks) { for (let j = 0; j < w; j++) { const a = M[k * w + j]; if (a !== 0) { col.push(off + j); val.push(a); } } off += w; }
@@ -514,24 +573,24 @@ function sparseRows(rows, blocks) {
   }
   return { ptr, col: Int32Array.from(col), val: Float64Array.from(val), rows };
 }
-function sparseMul(S, z, out) {
+function sparseMul(S: SparseRows, z: Float64Array, out: Float64Array) {
   const { ptr, col, val, rows } = S;
   for (let k = 0; k < rows; k++) { let s = 0; for (let e = ptr[k], end = ptr[k + 1]; e < end; e++) s += val[e] * z[col[e]]; out[k] = s; }
 }
-function softplus(z) { return z > 30 ? z : z < -30 ? Math.exp(z) : Math.log1p(Math.exp(z)); }
-function sigmoid(z) { return z > 30 ? 1 : z < -30 ? Math.exp(z) : 1 / (1 + Math.exp(-z)); }
+function softplus(z: number) { return z > 30 ? z : z < -30 ? Math.exp(z) : Math.log1p(Math.exp(z)); }
+function sigmoid(z: number) { return z > 30 ? 1 : z < -30 ? Math.exp(z) : 1 / (1 + Math.exp(-z)); }
 // limited exponential (linear continuation beyond e^80)
-function lexp(x) { return x < 80 ? Math.exp(x) : Math.exp(80) * (1 + x - 80); }
-function dexp(x) { return x < 80 ? Math.exp(x) : Math.exp(80); }
+function lexp(x: number) { return x < 80 ? Math.exp(x) : Math.exp(80) * (1 + x - 80); }
+function dexp(x: number) { return x < 80 ? Math.exp(x) : Math.exp(80); }
 // SPICE junction voltage limiting
-function pnjlim(vnew, vold, vt, vcrit) {
+function pnjlim(vnew: number, vold: number, vt: number, vcrit: number) {
   if (vnew > vcrit && Math.abs(vnew - vold) > 2 * vt) {
     if (vold > 0) { const arg = 1 + (vnew - vold) / vt; vnew = arg > 0 ? vold + vt * Math.log(arg) : vcrit; }
     else vnew = vt * Math.log(vnew / vt);
   }
   return vnew;
 }
-function luFactor(A, n, perm, inv) { // in place, partial pivoting, row permutation in perm, inv = 1 / the pivots
+function luFactor(A: Float64Array, n: number, perm: Int32Array, inv: Float64Array) { // in place, partial pivoting, row permutation in perm, inv = 1 / the pivots
   for (let i = 0; i < n; i++) perm[i] = i;
   for (let c = 0; c < n; c++) {
     let p = c, best = Math.abs(A[c * n + c]);
@@ -545,7 +604,7 @@ function luFactor(A, n, perm, inv) { // in place, partial pivoting, row permutat
   }
 }
 const luTmp = new Float64Array(256);
-function luSolve(A, b, n, perm, inv) { // two interleaved partial sums per row, as the C++
+function luSolve(A: Float64Array, b: Float64Array, n: number, perm: Int32Array, inv: Float64Array) { // two interleaved partial sums per row, as the C++
   const y = luTmp;
   for (let i = 0; i < n; i++) y[i] = b[perm[i]];
   for (let i = 0; i < n; i++) {
@@ -570,12 +629,17 @@ function luSolve(A, b, n, perm, inv) { // two interleaved partial sums per row, 
 const VCC = 16, VEE = -16; // +/-16 VA (pod), +/-16 V (main board)
 
 // Pot model: a 3-terminal pot of total R with wiper ratio a (0 = end "a").
-function pot(net, endA, wiper, endB, total, ratio) {
+function pot(net: Netlist, endA: string, wiper: string, endB: string, total: number, ratio: () => number) {
   net.R(endA, wiper, () => Math.max(1e-3, total * ratio()));
   net.R(wiper, endB, () => Math.max(1e-3, total * (1 - ratio())));
 }
 
-function stageA(P) {
+type Input = 'line' | 'mic';
+interface StageAValues { input: Input; trimOhms: number }
+interface StageBValues { loCut: boolean; hi: number; mid: number; low: number; freqOhms: number }
+interface StageCValues { faderRatio: number }
+
+function stageA(P: StageAValues) {
   const n = new Netlist();
   n.V('in', 'SRC');         // jack voltage (line: tip; mic: pin 2 relative to pin 3 / 2)
   n.V('inN', 'SRCN');       // cold side (line: ring, grounded by a TS plug)
@@ -625,7 +689,7 @@ function stageA(P) {
 
 // Stage A of the CR1604-VLZ. Each side is a PNP with an NPN doing the heavy lifting;
 // their currents are subtracted at U101A's inputs.
-function stageAVlz(P) {
+function stageAVlz(P: StageAValues) {
   const n = new Netlist();
   n.V('in', 'SRC'); n.V('inN', 'SRCN');
   n.V('vcc', 'VCC'); n.V('vee', 'VEE');
@@ -654,7 +718,7 @@ function stageAVlz(P) {
   return n;
 }
 
-function stageB(P) {
+function stageB(P: StageBValues) {
   const n = new Netlist();
   n.V('in', 'O33'); n.V('vcc', 'VCC'); n.V('vee', 'VEE');
   n.C('O33', 'INS', 47e-6); n.R('INS', '0', 10000);          // C94, R167 (insert jack, nothing plugged)
@@ -691,7 +755,7 @@ function stageB(P) {
   return n;
 }
 
-function stageC(P) {
+function stageC(P: StageCValues) {
   const n = new Netlist();
   n.V('in', 'POST'); n.V('vcc', 'VCC'); n.V('vee', 'VEE');
   n.C('POST', 'F1', 47e-6);                                  // C120
@@ -718,7 +782,7 @@ const AUTO_LEVEL_DB = [-15.19, -13.54, -11.63, -9.48, -7.14, -4.63, -1.98, 0.78,
 // to its small-signal gain at Drive 0 and 1 kHz, -10.52 dB.
 const VLZ_AUTO_LEVEL_DB = [-10.76, -8.03, -5.31, -2.58, 0.14, 2.86, 5.51, 7.6, 9.07, 10.09, 10.81, 11.32,
   11.69, 11.99, 12.25, 12.48, 12.69, 12.88, 13.04, 13.19, 13.31].map((v) => v + 0.24);
-function autoLevelGain(rot, mixer = 'vlzpro') {
+function autoLevelGain(rot: number, mixer: Mixer = 'vlzpro') {
   const T = MIXERS[mixer].autoLevelDb;
   const x = Math.min(1, Math.max(0, rot)) * (T.length - 1), i = Math.min(T.length - 2, Math.floor(x)), t = x - i;
   return Math.pow(10, -(T[i] + t * (T[i + 1] - T[i])) / 20);
@@ -727,13 +791,13 @@ const DRIVE_TICK = 5e-3; // s between stage A rebuilds while Drive glides
 // CR1604-VLZ: R162 is a 5K special-taper part ("5KZY"), curve not in the manual.
 // ASSUMED: gain linear in dB with rotation.
 const VLZ_RF = 3920, VLZ_RE = 2490, VLZ_RG_MIN = 4.7; // R109 = R145, R106 = R107, R108
-const vlzGain = (rg) => VLZ_RF * (2 / rg + 1 / VLZ_RE);
+const vlzGain = (rg: number) => VLZ_RF * (2 / rg + 1 / VLZ_RE);
 const VLZ_GAIN_MIN = vlzGain(5000 + VLZ_RG_MIN), VLZ_GAIN_MAX = vlzGain(VLZ_RG_MIN);
 // 1604-VLZ Pro: R162 is a 10K special-taper part ("10KZY"), curve not published. ASSUMED:
 // reverse log with 3% of the track left at mid rotation, from the panel markings in the
 // owner's manual (pages 11 and 50): "U" at 10:00 and "-10dBV" at 12:00.
 const TRIM_OHMS = 10000, TRIM_BASE = 1045;
-function trimResistance(rotation, mixer = 'vlzpro') {
+function trimResistance(rotation: number, mixer: Mixer = 'vlzpro') {
   const r = Math.min(1, Math.max(0, rotation));
   if (mixer === 'vlz') {
     const g = Math.exp(Math.log(VLZ_GAIN_MIN) + r * (Math.log(VLZ_GAIN_MAX) - Math.log(VLZ_GAIN_MIN)));
@@ -743,14 +807,14 @@ function trimResistance(rotation, mixer = 'vlzpro') {
 }
 // FREQ R121 is a 500K dual "C" (reverse log) taper. Standard C law: 10% of
 // the resistance at mid rotation, measured from the clockwise end. A larger b leaves less.
-function cTaper(rot, b = 81) { return (Math.pow(b, 1 - rot) - 1) / (b - 1); }
+function cTaper(rot: number, b = 81) { return (Math.pow(b, 1 - rot) - 1) / (b - 1); }
 
 // ===========================================================================
 // Oversampler (linear-phase polyphase FIR)
 // ===========================================================================
-function designLowpass(taps, cutoff, factor) {
+function designLowpass(taps: number, cutoff: number, factor: number) {
   const h = new Float64Array(taps), beta = 8, m = taps - 1;
-  const i0 = (x) => { let s = 1, t = 1; for (let k = 1; k < 30; k++) { t *= (x / (2 * k)) ** 2; s += t; } return s; };
+  const i0 = (x: number) => { let s = 1, t = 1; for (let k = 1; k < 30; k++) { t *= (x / (2 * k)) ** 2; s += t; } return s; };
   const fc = cutoff / factor / 2; let sum = 0;
   for (let n = 0; n < taps; n++) {
     const x = n - m / 2, sinc = x === 0 ? 2 * fc : Math.sin(2 * Math.PI * fc * x) / (Math.PI * x), r = 2 * n / m - 1;
@@ -759,7 +823,7 @@ function designLowpass(taps, cutoff, factor) {
   for (let n = 0; n < taps; n++) h[n] /= sum;
   return h;
 }
-const PRESET_TAPS = {
+const PRESET_TAPS: Record<number, number[]> = {
   2: [
     0.000003768475875123898, 0.00021740286420269666, 0.0001370621490944989, -0.0011790811994223697,
     -0.0012770814685644952, 0.0032635631043555677, 0.0053752449042718045, -0.0057931657731240425,
@@ -803,7 +867,12 @@ const PRESET_TAPS = {
 };
 
 class Oversampler {
-  constructor(factor, tpp = 16) {
+  declare factor: number; declare tpp: number; declare taps: number;
+  declare h: Float64Array; declare out: Float64Array;
+  declare upBuf: Float64Array; declare upPos: number;
+  declare downBuf: Float64Array; declare downPos: number;
+
+  constructor(factor: number, tpp = 16) {
     this.factor = factor; this.tpp = tpp; this.taps = factor * tpp;
     const preset = tpp === 16 && PRESET_TAPS[factor];
     this.h = preset ? Float64Array.from(preset) : designLowpass(this.taps, 0.9, factor);
@@ -811,14 +880,14 @@ class Oversampler {
     this.downBuf = new Float64Array(this.taps * 2); this.downPos = 0;
     this.out = new Float64Array(factor);
   }
-  up(x) {
+  up(x: number) {
     const L = this.factor, P = this.tpp, h = this.h;
     if (L === 1) { this.out[0] = x; return this.out; }
     this.upPos = (this.upPos + 1) % P; this.upBuf[this.upPos] = x; this.upBuf[this.upPos + P] = x;
     for (let p = 0; p < L; p++) { let a = 0; for (let k = 0; k < P; k++) a += h[p + k * L] * this.upBuf[this.upPos + P - k]; this.out[p] = a * L; }
     return this.out;
   }
-  down(arr) {
+  down(arr: Float64Array) {
     if (this.factor === 1) return arr[0];
     const N = this.taps, h = this.h;
     for (let i = 0; i < arr.length; i++) { this.downPos = (this.downPos + 1) % N; this.downBuf[this.downPos] = arr[i]; this.downBuf[this.downPos + N] = arr[i]; }
@@ -837,17 +906,19 @@ class Oversampler {
 // on bright, heavily driven material. 'lite' is not the circuit: a formula of
 // its gain, the C1 shelf and the rail clip, at 4x. Every preset has the same
 // latency (15 samples). tools/quality.ts measures each against 'high'.
+interface QualityPreset { os: number; tol: number; lite?: boolean; lite2?: boolean }
 const QUALITY = {
   high: { os: 4, tol: 1e-16 },
   normal: { os: 3, tol: 1e-16 },
   eco: { os: 2, tol: 1e-16 },
   lite: { os: 4, tol: 1e-16, lite: true }, // no circuit solve: see _processLite
   lite2: { os: 4, tol: 1e-16, lite: true, lite2: true }, // experimental: the gain leg's current limit (see _processLite)
-};
+} satisfies Record<string, QualityPreset>;
+type Quality = keyof typeof QUALITY;
 const DEFAULTS = {
   drive: 0.3,            // TRIM rotation 0..1
   driveSlewMs: 30,       // Drive smoothing time constant in ms (0 = jump)
-  input: 'line',         // 'line' (J68, unbalanced TS plug) or 'mic' (J84, balanced)
+  input: 'line' as Input,         // 'line' (J68, unbalanced TS plug) or 'mic' (J84, balanced)
   fullScaleVolts: 0.7746 * Math.pow(10, 18 / 20) * Math.SQRT2, // 0 dBFS = +18 dBu (EBU R68)
   loCut: false,
   eqHigh: 0.5, eqMid: 0.5, eqLow: 0.5, eqFreq: 0.5, // pot rotations, 0.5 = centre detent
@@ -855,24 +926,51 @@ const DEFAULTS = {
   outputDb: 0,
   autoLevel: true,       // output follows Drive so loudness stays about the same
 };
+type ChannelParams = typeof DEFAULTS;
+type ChannelOptions = Partial<ChannelParams> & { quality?: Quality; oversample?: number; mixer?: Mixer };
+type Samples = Float32Array | Float64Array;
+
+function takeParams<T extends object>(p: T, o: Partial<T>) {
+  const changed: Extract<keyof T, string>[] = [];
+  for (const k in p) { const v = o[k]; if (v !== undefined && v !== p[k]) { p[k] = v; changed.push(k); } }
+  return changed;
+}
 
 class MackieChannel {
+  declare fs: number; declare mixer: Mixer; declare mx: MixerSpec;
+  declare quality: Quality | null; declare os: number; declare tol: number; declare lite: boolean; declare lite2: boolean;
+  declare T: number; declare ovs: Oversampler; declare osBuf: Float64Array;
+  declare p: ChannelParams; declare P: StageAValues & StageBValues & StageCValues;
+  declare driveNow: number; declare driveMid: number;
+  declare slewA: number; declare slewTick: number; declare slewCount: number;
+  declare inGain: number; declare outGainBase: number; declare outGain: number;
+  declare uA: Float64Array; declare uB: Float64Array; declare uC: Float64Array;
+  declare A: Circuit; declare B: Circuit; declare C: Circuit;
+  declare ixA: { hot: number; cold: number; diff: number };
+  declare ixB: { post: number; mid: number; va: number };
+  declare ixC: { fader: number };
+  declare topoKey?: string; declare changed?: { A?: boolean; B?: boolean; C?: boolean }; declare pending: boolean;
+  declare vc: number;
+  declare peaks: { pre: number; diff: number; eq: number; fader: number };
+  declare iters: number; declare steps: number;
+
   // opts: DEFAULTS, plus quality or oversample, and mixer ('vlzpro' or 'vlz', fixed for the channel's life)
-  constructor(sampleRate, opts = {}) {
+  constructor(sampleRate: number, opts: ChannelOptions = {}) {
     this.fs = sampleRate;
     this.mixer = opts.mixer === undefined ? 'vlzpro' : opts.mixer;
     if (!Object.prototype.hasOwnProperty.call(MIXERS, this.mixer)) throw new Error(`unknown mixer '${this.mixer}'. Use one of: ${Object.keys(MIXERS).join(', ')}.`);
     if (this.mixer !== 'vlzpro' && opts.quality === 'lite2') throw new Error("quality 'lite2' only exists for mixer 'vlzpro'. Use 'lite'.");
     this.mx = MIXERS[this.mixer];
     // quality preset (QUALITY below); without one, opts.oversample at full precision
-    const Q = QUALITY[opts.quality] || { os: opts.oversample || 1, tol: 1e-18 };
-    this.quality = QUALITY[opts.quality] ? opts.quality : null;
+    const preset = opts.quality && QUALITY[opts.quality];
+    const Q: QualityPreset = preset || { os: opts.oversample || 1, tol: 1e-18 };
+    this.quality = opts.quality && preset ? opts.quality : null;
     this.os = Q.os; this.tol = Q.tol; this.lite = !!Q.lite; this.lite2 = !!Q.lite2;
     this.T = 1 / (this.fs * this.os); // the circuit runs at fs * os
     this.ovs = new Oversampler(this.os);
     this.p = Object.assign({}, DEFAULTS);
-    for (const k of Object.keys(DEFAULTS)) if (opts[k] !== undefined) this.p[k] = opts[k];
-    this.P = {}; // circuit-level values read by the netlists
+    takeParams(this.p, opts);
+    this.P = { input: this.p.input, trimOhms: 0, loCut: false, hi: 0, mid: 0, low: 0, freqOhms: 0, faderRatio: 0 }; // circuit-level values read by the netlists
     this.driveNow = this.driveMid = this.p.drive; // smoothed TRIM rotation the circuit actually sees
     this.slewCount = 0;
     this._derive();
@@ -906,7 +1004,7 @@ class MackieChannel {
     this.outGain = this.outGainBase * (p.autoLevel ? autoLevelGain(this.driveNow, this.mixer) : 1);
   }
 
-  _build(fresh) {
+  _build(fresh: boolean) {
     const P = this.P;
     const key = P.input + '|' + P.loCut;
     if (fresh || key !== this.topoKey) {
@@ -922,7 +1020,7 @@ class MackieChannel {
       this.B.settle(this.uB, this.T);
       this.uC[0] = this.B.y[this.B.outNames.indexOf('post')];
       this.C.settle(this.uC, this.T);
-      const diff = this.A.outNames.indexOf('diff'), pre = (k) => { const i = this.A.outNames.indexOf(k); return i < 0 ? diff : i; };
+      const diff = this.A.outNames.indexOf('diff'), pre = (k: string) => { const i = this.A.outNames.indexOf(k); return i < 0 ? diff : i; };
       this.ixA = { hot: pre('pre_hot'), cold: pre('pre_cold'), diff };
       this.ixB = { post: this.B.outNames.indexOf('post'), mid: this.B.outNames.indexOf('eqmid'), va: this.B.outNames.indexOf('va') };
       this.ixC = { fader: this.C.outNames.indexOf('fader') };
@@ -936,14 +1034,12 @@ class MackieChannel {
     this.changed = {};
   }
 
-  setParams(o = {}) {
-    let changed = false;
-    const stageOf = { input: 'A', loCut: 'B', eqHigh: 'B', eqMid: 'B', eqLow: 'B', eqFreq: 'B', faderDb: 'C' };
+  setParams(o: Partial<ChannelParams> = {}) {
+    const stageOf: Partial<Record<keyof ChannelParams, 'A' | 'B' | 'C'>> = { input: 'A', loCut: 'B', eqHigh: 'B', eqMid: 'B', eqLow: 'B', eqFreq: 'B', faderDb: 'C' };
     this.changed = this.changed || {};
-    for (const k of Object.keys(DEFAULTS)) if (o[k] !== undefined && o[k] !== this.p[k]) {
-      this.p[k] = o[k]; changed = true; if (stageOf[k]) this.changed[stageOf[k]] = true;
-    }
-    if (!changed) return;
+    const changed = takeParams(this.p, o);
+    for (const k of changed) { const stage = stageOf[k]; if (stage) this.changed[stage] = true; }
+    if (!changed.length) return;
     this._derive();
     this.pending = true; // applied at the start of the next block
   }
@@ -970,7 +1066,7 @@ class MackieChannel {
 
   readPeaks() { const p = this.peaks; this.peaks = { pre: 0, diff: 0, eq: 0, fader: 0 }; return p; }
 
-  process(input, output, n = input.length) {
+  process<O extends Samples>(input: Samples, output: O, n = input.length): O {
     if (this.lite) return this._processLite(input, output, n);
     if (this.pending) { this.pending = false; this._build(false); }
     const os = this.os, buf = this.osBuf, A = this.A, B = this.B, C = this.C, pk = this.peaks;
@@ -1015,7 +1111,7 @@ class MackieChannel {
   // from liteTrim, which lines the 1 kHz gain up with the circuit (R127
   // in the EQ and R131 loading the fader). Line input only. The gain, cap and rail
   // are the mixer's own (MIXERS).
-  _processLite(input, output, n) {
+  _processLite<O extends Samples>(input: Samples, output: O, n: number) {
     const os = this.os, buf = this.osBuf, pk = this.peaks, T = this.T, target = this.p.drive;
     const mx = this.mx, pad = mx.linePad * this.inGain, L = mx.limits.diff, kc = T / mx.gainLegCap;
     let gliding = this.driveNow !== target, rg = trimResistance(this.driveNow, this.mixer) + mx.rgMin, vc = this.vc, pmax = 0;
@@ -1068,7 +1164,7 @@ const ISRC = 1.4e-3; // Q64/Q80 current sources: (VCC - BIAS - Vbe) / R427
 const MAIN_LIMITS = { eq: VCC - MODELS.NJM4560.headroom, fader: VCC - MODELS.NJM4560.headroom };
 const LIMITS = { pre: VCC - MODELS.NJM2068.headroom, diff: VCC - MODELS.NJM2068.headroom, ...MAIN_LIMITS };
 // series resistor into the base resistor || the phantom feed
-const linePad = (series, base) => (1 / (1 / base + 1 / 6810)) / (series + 1 / (1 / base + 1 / 6810));
+const linePad = (series: number, base: number) => (1 / (1 / base + 1 / 6810)) / (series + 1 / (1 / base + 1 / 6810));
 
 // Lite only: what the two transistor pairs add to the CR1604-VLZ's gain leg. Per side
 // (re + 984 / Bf) / (1 + gain of Q101): (20 + 2.5) / 82, from the solved bias currents.
@@ -1076,6 +1172,15 @@ const VLZ_PAIR_OHMS = 0.55;
 
 // What differs between the two mixers. Stages B and C are shared.
 // The CR1604-VLZ has one op-amp in its preamp, so its `pre` and `diff` peaks are the same.
+interface MixerSpec {
+  name: string; stageA: (P: StageAValues) => Netlist; autoLevelDb: number[];
+  limits: { pre: number; diff: number; eq: number; fader: number };
+  rgMin: number; gainLegCap: number; linePad: number;
+  preGain: (rg: number) => number;
+  liteGain: (v: number, vc: number, rg: number) => number;
+  litePre: (peak: number, L: number) => number;
+  liteTrim: number;
+}
 const MIXERS = {
   vlzpro: {
     name: 'Mackie 1604-VLZ Pro', stageA, limits: LIMITS, autoLevelDb: AUTO_LEVEL_DB,
@@ -1094,6 +1199,8 @@ const MIXERS = {
     litePre: (peak) => peak,
     liteTrim: Math.pow(10, -0.33 / 20),
   },
-};
+} satisfies Record<string, MixerSpec>;
+type Mixer = keyof typeof MIXERS;
 
 export { MackieChannel, QUALITY, Oversampler, Circuit, Netlist, MIXERS, stageA, stageAVlz, stageB, stageC, trimResistance, MODELS, LIMITS, DEFAULTS };
+export type { ChannelOptions, ChannelParams, Input, Mixer, Quality, StageAValues, StageBValues, StageCValues };

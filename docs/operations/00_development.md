@@ -13,7 +13,7 @@ description: How to install, run and troubleshoot the project locally.
 
 ## Install
 
-Only the web pages need this:
+Only the web pages and the type check need this:
 
 ```sh
 pnpm install
@@ -48,7 +48,7 @@ All optional. Only scripts and debugging use them.
 | --- | --- | --- |
 | `AUTOLEVEL` | `0` turns auto level off | `render.ts`, `colour-render.ts` |
 | `MIXER` | Picks the Mackie: `vlz` or `vlzpro` (the default) | The Mackie scripts in `tools/`, `jsrender.ts`, `corerender` |
-| `QUALITY` | Picks a Quality preset | `colour-*.ts`, `vst3null` |
+| `QUALITY` | Picks a Quality preset. The colour scripts take only `lite` or `lite2` | `colour-*.ts`, `vst3null` |
 | `CIRCUIT` | Picks a circuit | `plugin/tools/` |
 | `DRIVES`, `VERBOSE` | Drive settings to measure; print every row | `quality.ts` |
 | `AMP` | Test signal level in volts | `lin.ts` |

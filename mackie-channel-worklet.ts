@@ -1,11 +1,14 @@
-import { MackieChannel } from './mackie-channel-core.ts';
+import { MackieChannel, type ChannelOptions } from './mackie-channel-core.ts';
 
 class MackieChannelProcessor extends AudioWorkletProcessor {
+  declare ch: MackieChannel | null; declare old?: MackieChannel | null; declare params: ChannelOptions; declare bypass: boolean;
+  declare n: number; declare fade: number;
+  declare x: Float32Array; declare y: Float32Array; declare yo: Float32Array;
   constructor() { super(); this.ch = null; this.params = {}; this.bypass = false; this.n = 0;
-    this.port.onmessage = (e) => { const d = e.data;
+    this.port.onmessage = (e: MessageEvent<{ params: ChannelOptions; bypass: boolean }>) => { const d = e.data;
       if (d.params) { this.params = d.params; if (this.ch) this.ch.setParams(d.params); if (this.old) this.old.setParams(d.params); }
       if ('bypass' in d) this.bypass = d.bypass; }; }
-  process(inputs, outputs) {
+  process(inputs: Float32Array[][], outputs: Float32Array[][]) {
     // one channel strip is mono: sum the input, run one circuit, copy to every output
     const inp = inputs[0], out = outputs[0], n = out[0].length;
     if (!this.x || this.x.length !== n) { this.x = new Float32Array(n); this.y = new Float32Array(n); }

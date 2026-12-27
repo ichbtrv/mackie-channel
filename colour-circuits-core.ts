@@ -28,6 +28,10 @@
 const VT = 0.025852; // thermal voltage at 27 C
 const CLAMP_G = 0.1, CLAMP_W = 0.002;
 
+interface Bjt { type: 'pnp' | 'npn'; Is: number; Bf: number; Br: number; Vaf: number }
+interface Diode { Is: number; N: number }
+interface OpAmp { gbw: number; sr: number; a0: number; headroom: number; cc: number; rout: number }
+interface Triode { mu: number; ex: number; kg1: number; kp: number; kvb: number; rgk: number; vg0: number; gw: number }
 const MODELS = {
   // JRC4558: GBW 3 MHz, A0 100 dB (datasheet typicals). Swing headroom
   // ASSUMED 1.5 V to each rail on a 9 V single supply.
@@ -48,26 +52,46 @@ const MODELS = {
   // 6V6 grid-cathode junction as a diode, for where the preamp drives it
   // into grid current. ASSUMED.
   GRID6V6: { Is: 1e-8, N: 2 },
-};
+} satisfies Record<string, Bjt | Diode | OpAmp | Triode>;
+type OpAmpName = { [K in keyof typeof MODELS]: (typeof MODELS)[K] extends OpAmp ? K : never }[keyof typeof MODELS];
 
 // ===========================================================================
 // Netlist and solver (copied from mackie-channel-core.ts, plus the triode)
 // ===========================================================================
+type Resistance = number | (() => number);
+type VariableResistor = { k: 'RV'; a: string; b: string; r: () => number; g0: number };
+type NodeFields = { a?: string; b?: string; c?: string | number; e?: string; p?: string; n?: string; x?: string; o?: string };
+type Part = NodeFields & (
+  | { k: 'R'; a: string; b: string; r: Resistance }
+  | VariableResistor
+  | { k: 'C'; a: string; b: string; c: number; be: boolean }
+  | { k: 'L'; a: string; b: string; l: number; be: boolean }
+  | { k: 'V'; a: string; idx: number }
+  | { k: 'D'; a: string; b: string; m: Diode }
+  | { k: 'Q'; c: string; b: string; e: string; m: Bjt }
+  | { k: 'TRI'; c: string; b: string; e: string; m: Triode }
+  | { k: 'GM'; p: string; n: string; x: string; gm: number }
+  | { k: 'CLAMP'; x: string; hi: number; lo: number }
+  | { k: 'BUF'; x: string; o: string; g: number }
+);
 class Netlist {
+  declare els: Part[];
+  declare inputs: string[];
+  declare outputs: Record<string, string>;
   constructor() { this.els = []; this.inputs = []; this.outputs = {}; }
-  R(a, b, r) { this.els.push({ k: 'R', a, b, r }); }
+  R(a: string, b: string, r: Resistance) { this.els.push({ k: 'R', a, b, r }); }
   // variable resistor (a pot moved while running): stamped at its value from
   // the last matrix build, plus a linear port carrying the difference
-  RV(a, b, r) { this.els.push({ k: 'RV', a, b, r }); }
-  C(a, b, c, stiff) { this.els.push({ k: 'C', a, b, c, be: !!stiff }); }
-  L(a, b, l, stiff) { this.els.push({ k: 'L', a, b, l, be: !!stiff }); }
-  V(name, a) { this.inputs.push(name); this.els.push({ k: 'V', a, idx: this.inputs.length - 1 }); }
-  D(a, b, m) { this.els.push({ k: 'D', a, b, m }); }
-  Q(c, b, e, m) { this.els.push({ k: 'Q', c, b, e, m }); }
+  RV(a: string, b: string, r: () => number) { this.els.push({ k: 'RV', a, b, r, g0: 0 }); }
+  C(a: string, b: string, c: number, stiff?: boolean) { this.els.push({ k: 'C', a, b, c, be: !!stiff }); }
+  L(a: string, b: string, l: number, stiff?: boolean) { this.els.push({ k: 'L', a, b, l, be: !!stiff }); }
+  V(name: string, a: string) { this.inputs.push(name); this.els.push({ k: 'V', a, idx: this.inputs.length - 1 }); }
+  D(a: string, b: string, m: Diode) { this.els.push({ k: 'D', a, b, m }); }
+  Q(c: string, b: string, e: string, m: Bjt) { this.els.push({ k: 'Q', c, b, e, m }); }
   // triode: plate, grid, cathode
-  TRI(p, g, k, m) { this.els.push({ k: 'TRI', c: p, b: g, e: k, m }); }
+  TRI(p: string, g: string, k: string, m: Triode) { this.els.push({ k: 'TRI', c: p, b: g, e: k, m }); }
   // op-amp: rails are the numeric supply voltages
-  U(name, inP, inN, out, m, vcc, vee) {
+  U(name: string, inP: string, inN: string, out: string, m: OpAmpName, vcc: number, vee: number) {
     const x = name + '.x';
     const M = MODELS[m];
     // integrator stage: gm into the compensation capacitance, finite DC gain
@@ -78,11 +102,11 @@ class Netlist {
     this.els.push({ k: 'CLAMP', x, hi: vcc - M.headroom, lo: vee + M.headroom });
     this.els.push({ k: 'BUF', x, o: out, g: 1 / M.rout });
   }
-  out(name, node) { this.outputs[name] = node; }
+  out(name: string, node: string) { this.outputs[name] = node; }
 }
 
 
-function invert(A, n) { // Gauss-Jordan, returns new Float64Array
+function invert(A: Float64Array, n: number) { // Gauss-Jordan, returns new Float64Array
   const M = new Float64Array(n * 2 * n);
   for (let i = 0; i < n; i++) { for (let j = 0; j < n; j++) M[i * 2 * n + j] = A[i * n + j]; M[i * 2 * n + n + i] = 1; }
   const w = 2 * n;
@@ -104,21 +128,52 @@ function invert(A, n) { // Gauss-Jordan, returns new Float64Array
 }
 
 
+interface Port { va: number; vb: number; ia: number; ib: number }
+type Device =
+  | { k: 'D'; p: number; Is: number; nvt: number }
+  | { k: 'Q'; p: number; Is: number; Bf: number; Br: number; Vaf: number }
+  | { k: 'TRI'; p: number; m: Triode }
+  | { k: 'RV'; p: number; el: VariableResistor }
+  | { k: 'CL'; p: number; hi: number; lo: number };
+interface Reactive { a: number; b: number; k: 'C' | 'L'; val: number; be: boolean; g: number }
 class Circuit {
-  constructor(net, T) {
+  declare net: Netlist;
+  declare nodeIndex: Map<string | number, number>;
+  declare N: number; declare nn: number; declare q: number; declare m: number; declare r: number;
+  declare ports: Port[]; declare devs: Device[]; declare reac: Reactive[];
+  declare clampsOnly: boolean;
+  declare RV: Extract<Device, { k: 'RV' }>[]; declare RVg: Float64Array;
+  declare QA: Float64Array; declare TA: Float64Array; declare DA: Float64Array; declare CA: Float64Array;
+  declare lim: Int8Array; declare limA: Float64Array; declare limB: Float64Array;
+  declare outNames: string[]; declare outNodes: number[];
+  declare T: number;
+  declare fine?: Circuit; declare dirty?: boolean;
+  declare factored: boolean;
+  declare Dh: Float64Array; declare Du: Float64Array; declare K: Float64Array;
+  declare Ah: Float64Array; declare Au: Float64Array; declare Ai: Float64Array;
+  declare Oh: Float64Array; declare Ou: Float64Array; declare Oi: Float64Array;
+  declare J: Float64Array; declare v: Float64Array; declare i: Float64Array; declare p: Float64Array;
+  declare f: Float64Array; declare jac: Float64Array; declare dI: Float64Array; declare dx: Float64Array;
+  declare y: Float64Array; declare vr: Float64Array; declare perm: Int32Array; declare invPiv: Float64Array;
+  declare vtmp: Float64Array; declare ftmp: Float64Array; declare sx: Float64Array;
+  declare physI: Float64Array; declare vSave: Float64Array; declare uPrev: Float64Array;
+  declare iters: number; declare fails: number; declare substeps: number;
+  declare contract: number; declare lastNorm: number;
+
+  constructor(net: Netlist, T: number) {
     this.net = net;
     // node numbering
-    const idx = new Map(); idx.set('0', -1);
-    const node = (n) => { if (!idx.has(n)) idx.set(n, idx.size - 1); return idx.get(n); };
-    for (const e of net.els) for (const f of ['a', 'b', 'c', 'e', 'p', 'n', 'x', 'o']) if (e[f] !== undefined) node(e[f]);
+    const idx = new Map<string | number, number>(); idx.set('0', -1);
+    const node = (n: string | number) => { let i = idx.get(n); if (i === undefined) { i = idx.size - 1; idx.set(n, i); } return i; };
+    for (const e of net.els) for (const f of ['a', 'b', 'c', 'e', 'p', 'n', 'x', 'o'] as const) if (e[f] !== undefined) node(e[f]);
     for (const k in net.outputs) node(net.outputs[k]);
     this.nodeIndex = idx;
     const nn = idx.size - 1, nv = net.inputs.length, N = nn + nv;
     this.N = N; this.nn = nn; this.q = nv;
     // ports and reactive elements
-    const ports = []; // {va, vb, ia, ib}
-    const devs = [];
-    const reac = []; // {a, b, g, type}
+    const ports: Port[] = []; // {va, vb, ia, ib}
+    const devs: Device[] = [];
+    const reac: Reactive[] = []; // {a, b, g, type}
     for (const e of net.els) {
       if (e.k === 'D') { devs.push({ k: 'D', p: ports.length, Is: e.m.Is, nvt: e.m.N * VT }); ports.push({ va: node(e.a), vb: node(e.b), ia: node(e.a), ib: node(e.b) }); }
       else if (e.k === 'Q') {
@@ -136,10 +191,10 @@ class Circuit {
         ports.push({ va: G, vb: K, ia: G, ib: K }, { va: P, vb: K, ia: P, ib: K });
       } else if (e.k === 'CLAMP') { devs.push({ k: 'CL', p: ports.length, hi: e.hi, lo: e.lo }); ports.push({ va: node(e.x), vb: -1, ia: node(e.x), ib: -1 }); }
       else if (e.k === 'RV') { devs.push({ k: 'RV', p: ports.length, el: e }); ports.push({ va: node(e.a), vb: node(e.b), ia: node(e.a), ib: node(e.b) }); }
-      else if (e.k === 'C' || e.k === 'L') reac.push({ a: node(e.a), b: node(e.b), k: e.k, val: e.k === 'C' ? e.c : e.l, be: e.be });
+      else if (e.k === 'C' || e.k === 'L') reac.push({ a: node(e.a), b: node(e.b), k: e.k, val: e.k === 'C' ? e.c : e.l, be: e.be, g: 0 });
     }
     this.ports = ports; this.devs = devs; this.reac = reac;
-    const qa = [], ta = [], da = [], ca = [], rv = [], lim = new Int8Array(ports.length);
+    const qa: number[] = [], ta: number[] = [], da: number[] = [], ca: number[] = [], rv: Extract<Device, { k: 'RV' }>[] = [], lim = new Int8Array(ports.length);
     for (const d of devs) {
       if (d.k === 'Q') { qa.push(d.p, d.Is, d.Bf, d.Br, d.Vaf); lim[d.p] = 1; lim[d.p + 1] = 1; }
       else if (d.k === 'D') { da.push(d.p, d.Is, d.nvt); lim[d.p] = 2; }
@@ -158,20 +213,24 @@ class Circuit {
     this.setT(T);
   }
 
-  gOf(re, T) {
+  gOf(re: Reactive, T: number) {
     if (re.k === 'C') return re.be ? re.val / T : 2 * re.val / T;
     return re.be ? T / re.val : T / (2 * re.val);
   }
 
   // (Re)build matrices for time step T with current element values.
-  setT(T) {
+  setT(T: number) {
     this.T = T;
     if (this.fine) this.fine.dirty = true;
     const { N, nn, net } = this;
-    const node = (n) => this.nodeIndex.get(n);
+    const node = (n: string) => {
+      const i = this.nodeIndex.get(n);
+      if (i === undefined) throw new Error(`node '${n}' was added to the netlist after this circuit was built. Build a new Circuit.`);
+      return i;
+    };
     const M = new Float64Array(N * N);
-    const add = (i, j, v) => { if (i >= 0 && j >= 0) M[i * N + j] += v; };
-    const stampG = (a, b, g) => { add(a, a, g); add(b, b, g); add(a, b, -g); add(b, a, -g); };
+    const add = (i: number, j: number, v: number) => { if (i >= 0 && j >= 0) M[i * N + j] += v; };
+    const stampG = (a: number, b: number, g: number) => { add(a, a, g); add(b, b, g); add(a, b, -g); add(b, a, -g); };
     for (const e of net.els) {
       if (e.k === 'R') stampG(node(e.a), node(e.b), 1 / (typeof e.r === 'function' ? e.r() : e.r));
       else if (e.k === 'RV') { e.g0 = 1 / e.r(); stampG(node(e.a), node(e.b), e.g0); }
@@ -185,11 +244,11 @@ class Circuit {
     for (let i = 0; i < nn; i++) M[i * N + i] += 1e-12;
     const S = invert(M, N);
     // incidence helpers: rows of S picked by a voltage incidence (va - vb)
-    const rowDiff = (va, vb, out) => { for (let j = 0; j < N; j++) out[j] = (va >= 0 ? S[va * N + j] : 0) - (vb >= 0 ? S[vb * N + j] : 0); };
-    const colDiff = (row, ia, ib) => (ia >= 0 ? row[ia] : 0) - (ib >= 0 ? row[ib] : 0);
+    const rowDiff = (va: number, vb: number, out: Float64Array) => { for (let j = 0; j < N; j++) out[j] = (va >= 0 ? S[va * N + j] : 0) - (vb >= 0 ? S[vb * N + j] : 0); };
+    const colDiff = (row: Float64Array, ia: number, ib: number) => (ia >= 0 ? row[ia] : 0) - (ib >= 0 ? row[ib] : 0);
     const { m, r, q } = this, o = this.outNodes.length;
     const tmp = new Float64Array(N);
-    const build = (rows, getRow) => {
+    const build = (rows: number, getRow: (k: number, out: Float64Array) => void): [Float64Array, Float64Array, Float64Array] => {
       const H = new Float64Array(rows * r), U = new Float64Array(rows * q), I = new Float64Array(rows * m);
       for (let k = 0; k < rows; k++) {
         getRow(k, tmp);
@@ -275,7 +334,7 @@ class Circuit {
   }
 
   // residual f = v - p - K i(v) at this.v; returns squared norm
-  residual(f) {
+  residual(f: Float64Array) {
     const { m, K, v, i, p } = this;
     this.evalDevices();
     let nrm = 0;
@@ -310,7 +369,7 @@ class Circuit {
   // Solve one time step for inputs u. Returns iteration count.
   // Newton with a reused (chord) Jacobian while it converges fast, a fresh
   // Jacobian when it does not, and backtracking on the residual norm.
-  _solve(u, maxIt) {
+  _solve(u: Float64Array, maxIt: number) {
     const { m, r, q, Dh, Du, J, v, p, f, dx, lim, limA, limB } = this;
     for (let k = 0; k < m; k++) {
       let s = 0;
@@ -392,7 +451,7 @@ class Circuit {
   }
 
   // reactive branch voltages and currents, outputs, state update
-  _finish(u) {
+  _finish(u: Float64Array) {
     const { m, r, q, J, i, Ah, Au, Ai, vr, reac, physI } = this;
     for (let k = 0; k < r; k++) {
       let s = 0;
@@ -419,7 +478,7 @@ class Circuit {
   }
 
   // set the history sources from a physical state (branch v and i)
-  importState(vr, ir, v) {
+  importState(vr: Float64Array, ir: Float64Array, v: Float64Array) {
     this.reac.forEach((re, k) => {
       const g = re.g;
       if (re.k === 'C') this.J[k] = re.be ? -g * vr[k] : -(g * vr[k] + ir[k]);
@@ -440,7 +499,7 @@ class Circuit {
 
   // One time step. If Newton fails (a hard switching event inside the step),
   // the step is redone as 8 sub-steps on a finer grid, recursively.
-  step(u, depth = 0) {
+  step(u: Float64Array, depth = 0) {
     this.vSave.set(this.v);
     if (this._solve(u, 40)) { this._finish(u); return; }
     if (depth >= 2) { this.fails++; this._finish(u); return; }
@@ -467,7 +526,7 @@ class Circuit {
 
   // Settle to the DC operating point: backward-Euler steps with a long time
   // step, then switch back to the audio time step keeping the state.
-  settle(u, T) {
+  settle(u: Float64Array, T: number) {
     const keep = this.reac.map((re) => re.be);
     this.reac.forEach((re) => { re.be = true; });
     this.setT(1e-3);
@@ -488,20 +547,20 @@ class Circuit {
   nodeVoltageNames() { return this.outNames; }
 }
 
-function softplus(z) { return z > 30 ? z : z < -30 ? Math.exp(z) : Math.log1p(Math.exp(z)); }
-function sigmoid(z) { return z > 30 ? 1 : z < -30 ? Math.exp(z) : 1 / (1 + Math.exp(-z)); }
+function softplus(z: number) { return z > 30 ? z : z < -30 ? Math.exp(z) : Math.log1p(Math.exp(z)); }
+function sigmoid(z: number) { return z > 30 ? 1 : z < -30 ? Math.exp(z) : 1 / (1 + Math.exp(-z)); }
 // limited exponential (linear continuation beyond e^80)
-function lexp(x) { return x < 80 ? Math.exp(x) : Math.exp(80) * (1 + x - 80); }
-function dexp(x) { return x < 80 ? Math.exp(x) : Math.exp(80); }
+function lexp(x: number) { return x < 80 ? Math.exp(x) : Math.exp(80) * (1 + x - 80); }
+function dexp(x: number) { return x < 80 ? Math.exp(x) : Math.exp(80); }
 // SPICE junction voltage limiting
-function pnjlim(vnew, vold, vt, vcrit) {
+function pnjlim(vnew: number, vold: number, vt: number, vcrit: number) {
   if (vnew > vcrit && Math.abs(vnew - vold) > 2 * vt) {
     if (vold > 0) { const arg = 1 + (vnew - vold) / vt; vnew = arg > 0 ? vold + vt * Math.log(arg) : vcrit; }
     else vnew = vt * Math.log(vnew / vt);
   }
   return vnew;
 }
-function luFactor(A, n, perm, inv) { // in place, partial pivoting, row permutation in perm, inv = 1 / the pivots
+function luFactor(A: Float64Array, n: number, perm: Int32Array, inv: Float64Array) { // in place, partial pivoting, row permutation in perm, inv = 1 / the pivots
   for (let i = 0; i < n; i++) perm[i] = i;
   for (let c = 0; c < n; c++) {
     let p = c, best = Math.abs(A[c * n + c]);
@@ -515,7 +574,7 @@ function luFactor(A, n, perm, inv) { // in place, partial pivoting, row permutat
   }
 }
 const luTmp = new Float64Array(256);
-function luSolve(A, b, n, perm, inv) { // two interleaved partial sums per row, as the C++
+function luSolve(A: Float64Array, b: Float64Array, n: number, perm: Int32Array, inv: Float64Array) { // two interleaved partial sums per row, as the C++
   const y = luTmp;
   for (let i = 0; i < n; i++) y[i] = b[perm[i]];
   for (let i = 0; i < n; i++) {
@@ -535,9 +594,9 @@ function luSolve(A, b, n, perm, inv) { // two interleaved partial sums per row, 
 
 
 
-function designLowpass(taps, cutoff, factor) {
+function designLowpass(taps: number, cutoff: number, factor: number) {
   const h = new Float64Array(taps), beta = 8, m = taps - 1;
-  const i0 = (x) => { let s = 1, t = 1; for (let k = 1; k < 30; k++) { t *= (x / (2 * k)) ** 2; s += t; } return s; };
+  const i0 = (x: number) => { let s = 1, t = 1; for (let k = 1; k < 30; k++) { t *= (x / (2 * k)) ** 2; s += t; } return s; };
   const fc = cutoff / factor / 2; let sum = 0;
   for (let n = 0; n < taps; n++) {
     const x = n - m / 2, sinc = x === 0 ? 2 * fc : Math.sin(2 * Math.PI * fc * x) / (Math.PI * x), r = 2 * n / m - 1;
@@ -546,7 +605,7 @@ function designLowpass(taps, cutoff, factor) {
   for (let n = 0; n < taps; n++) h[n] /= sum;
   return h;
 }
-const PRESET_TAPS = {
+const PRESET_TAPS: Record<number, number[]> = {
   2: [
     0.000003768475875123898, 0.00021740286420269666, 0.0001370621490944989, -0.0011790811994223697,
     -0.0012770814685644952, 0.0032635631043555677, 0.0053752449042718045, -0.0057931657731240425,
@@ -590,7 +649,12 @@ const PRESET_TAPS = {
 };
 
 class Oversampler {
-  constructor(factor, tpp = 16) {
+  declare factor: number; declare tpp: number; declare taps: number;
+  declare h: Float64Array; declare out: Float64Array;
+  declare upBuf: Float64Array; declare upPos: number;
+  declare downBuf: Float64Array; declare downPos: number;
+
+  constructor(factor: number, tpp = 16) {
     this.factor = factor; this.tpp = tpp; this.taps = factor * tpp;
     const preset = tpp === 16 && PRESET_TAPS[factor];
     this.h = preset ? Float64Array.from(preset) : designLowpass(this.taps, 0.9, factor);
@@ -598,14 +662,14 @@ class Oversampler {
     this.downBuf = new Float64Array(this.taps * 2); this.downPos = 0;
     this.out = new Float64Array(factor);
   }
-  up(x) {
+  up(x: number) {
     const L = this.factor, P = this.tpp, h = this.h;
     if (L === 1) { this.out[0] = x; return this.out; }
     this.upPos = (this.upPos + 1) % P; this.upBuf[this.upPos] = x; this.upBuf[this.upPos + P] = x;
     for (let p = 0; p < L; p++) { let a = 0; for (let k = 0; k < P; k++) a += h[p + k * L] * this.upBuf[this.upPos + P - k]; this.out[p] = a * L; }
     return this.out;
   }
-  down(arr) {
+  down(arr: Float64Array) {
     if (this.factor === 1) return arr[0];
     const N = this.taps, h = this.h;
     for (let i = 0; i < arr.length; i++) { this.downPos = (this.downPos + 1) % N; this.downBuf[this.downPos] = arr[i]; this.downBuf[this.downPos + N] = arr[i]; }
@@ -621,14 +685,20 @@ class Oversampler {
 // Circuits
 // ===========================================================================
 // audio ("A") taper: 10% of the track at mid rotation
-function aTaper(rot) { const b = 81; return (Math.pow(b, rot) - 1) / (b - 1); }
+function aTaper(rot: number) { const b = 81; return (Math.pow(b, rot) - 1) / (b - 1); }
 // a pot as two variable resistors either side of the wiper; ratio = wiper's
 // share of the track measured from endB
-function potRV(n, endA, wiper, endB, total, ratio) {
+function potRV(n: Netlist, endA: string, wiper: string, endB: string, total: number, ratio: () => number) {
   n.RV(endA, wiper, () => Math.max(1, total * (1 - ratio())));
   n.RV(wiper, endB, () => Math.max(1, total * ratio()));
 }
 
+interface CircuitValues { drive: number; fuzz: number; gvol: number; vol: number }
+interface CircuitSpec {
+  name: string; desc: string; fullScaleVolts: number; supplies: number[];
+  setDrive(P: CircuitValues, d: number): void;
+  build(P: CircuitValues): Netlist;
+}
 const CIRCUITS = {
   ts808: {
     name: 'Tube Screamer',
@@ -732,13 +802,18 @@ const CIRCUITS = {
       return n;
     },
   },
-};
+} satisfies Record<string, CircuitSpec>;
+type Model = keyof typeof CIRCUITS;
+
+const AUTO_LEVEL_SUFFIX = { lite: 'Lite', lite2: 'Lite2' } as const;
+type ColourQuality = keyof typeof AUTO_LEVEL_SUFFIX;
+type AutoLevelKey = `${Model}${'' | (typeof AUTO_LEVEL_SUFFIX)[ColourQuality]}`;
 
 // Auto level: loudness of each circuit against Drive (K-weighted, the four
 // bundled bass samples), dB at Drive 0, 0.05 ... 1, measured by
 // tools/colour-autolevel.ts (QUALITY=lite for the Lite tables). The output is scaled by the inverse, so the
 // loudness stays where the dry signal was.
-const AUTO_LEVEL_DB = {
+const AUTO_LEVEL_DB: Record<AutoLevelKey, number[]> = {
   ts808: [-0.98,  -0.95,  -0.93,  -0.89,  -0.85,  -0.81,  -0.76,  -0.7,  -0.64,  -0.57,  -0.5,  -0.43,  -0.36,  -0.29,  -0.22,  -0.16,  -0.11,  -0.06,  -0.01,  0.02,  0.06],
   fuzz: [-13.9,  -12.92,  -11.59,  -10.38,  -9.35,  -8.49,  -7.75,  -7.12,  -6.58,  -6.12,  -5.71,  -5.34,  -5,  -4.68,  -4.39,  -4.16,  -3.98,  -3.87,  -3.82,  -3.87,  -4.06],
   ts808Lite: [-0.8,  -0.77,  -0.74,  -0.7,  -0.66,  -0.61,  -0.55,  -0.48,  -0.4,  -0.32,  -0.22,  -0.12,  -0.02,  0.09,  0.19,  0.29,  0.39,  0.49,  0.57,  0.65,  0.72],
@@ -749,14 +824,23 @@ const AUTO_LEVEL_DB = {
   tweedLite2: [26.86,  29.01,  30.67,  32.01,  33.14,  34.08,  34.87,  35.54,  36.11,  36.61,  37.05,  37.44,  37.78,  38.09,  38.37,  38.62,  38.85,  39.06,  39.27,  39.49,  39.63],
   tweed: [26.99,  29.23,  31.15,  32.88,  34.46,  35.86,  37.05,  38.02,  38.79,  39.42,  39.94,  40.37,  40.75,  41.08,  41.38,  41.66,  41.93,  42.22,  42.54,  42.95,  43.62],
 };
-function autoLevelGain(model, rot) {
+function autoLevelGain(model: AutoLevelKey, rot: number) {
   const t = AUTO_LEVEL_DB[model]; if (!t) return 1;
   const x = Math.min(1, Math.max(0, rot)) * (t.length - 1), i = Math.min(t.length - 2, Math.floor(x)), f = x - i;
   return Math.pow(10, -(t[i] + f * (t[i + 1] - t[i])) / 20);
 }
 
 const DRIVE_TICK = 5e-3;
-const DEFAULTS = { model: 'ts808', drive: 0.3, driveSlewMs: 30, outputDb: 0, autoLevel: true };
+const DEFAULTS = { model: 'ts808' as Model, drive: 0.3, driveSlewMs: 30, outputDb: 0, autoLevel: true };
+type ColourParams = typeof DEFAULTS;
+type ColourOptions = Partial<ColourParams> & { quality?: ColourQuality; oversample?: number };
+type Samples = Float32Array | Float64Array;
+
+function takeParams<T extends object>(p: T, o: Partial<T>) {
+  const changed: Extract<keyof T, string>[] = [];
+  for (const k in p) { const v = o[k]; if (v !== undefined && v !== p[k]) { p[k] = v; changed.push(k); } }
+  return changed;
+}
 
 // ===========================================================================
 // Lite: each circuit reduced to a few filters and a smooth clipper, run at 4x
@@ -765,15 +849,15 @@ const DEFAULTS = { model: 'ts808', drive: 0.3, driveSlewMs: 30, outputDb: 0, aut
 // 1 kHz, output swing at full drive), and each has its own auto-level table.
 // Only exp and arithmetic, so the C++ twin rounds the same.
 // ===========================================================================
-const tanhE = (u) => (u > 20 ? 1 : u < -20 ? -1 : 1 - 2 / (Math.exp(2 * u) + 1));
-const sclip = (u, lo, hi) => (u > 0 ? hi * tanhE(u / hi) : lo * tanhE(u / lo)); // soft limits +hi / -lo
+const tanhE = (u: number) => (u > 20 ? 1 : u < -20 ? -1 : 1 - 2 / (Math.exp(2 * u) + 1));
+const sclip = (u: number, lo: number, hi: number) => (u > 0 ? hi * tanhE(u / hi) : lo * tanhE(u / lo)); // soft limits +hi / -lo
 // harder knee: u / (1 + (u/L)^4)^(1/4), limits +hi / -lo
-const hclip = (u, lo, hi) => { const r = u / (u > 0 ? hi : lo), r2 = r * r; return u / Math.pow(1 + r2 * r2, 0.25); };
-const bend = (u, k) => u + k * u * u; // square-law bend, on a clipped (bounded) signal so it stays monotonic
-const pole = (fc, T) => Math.exp(-2 * Math.PI * fc * T); // one-pole low-pass coefficient
+const hclip = (u: number, lo: number, hi: number) => { const r = u / (u > 0 ? hi : lo), r2 = r * r; return u / Math.pow(1 + r2 * r2, 0.25); };
+const bend = (u: number, k: number) => u + k * u * u; // square-law bend, on a clipped (bounded) signal so it stays monotonic
+const pole = (fc: number, T: number) => Math.exp(-2 * Math.PI * fc * T); // one-pole low-pass coefficient
 // Fuzz Face small-signal gain at 1 kHz against Drive, dB, measured from the full model
 const FUZZ_LITE_GAIN_DB = [-12.94, -11.42, -9.81, -8.11, -6.3, -4.37, -2.31, -0.1, 2.28, 4.85, 7.62, 10.62, 13.85, 17.32, 20.97, 24.69, 28.33, 31.75, 35.09, 38.65, 45.17];
-function tableAt(t, rot) {
+function tableAt(t: number[], rot: number) {
   const x = Math.min(1, Math.max(0, rot)) * (t.length - 1), i = Math.min(t.length - 2, Math.floor(x)), f = x - i;
   return t[i] + f * (t[i + 1] - t[i]);
 }
@@ -781,21 +865,23 @@ const TS_LITE_TRIM = Math.pow(10, -2.2 / 20);  // the tone stage's loss at noon 
 const TWEED_A1 = 55, TWEED_A2 = 26;            // stage gains (V1A bypassed, V1B with 1K5 unbypassed)
 const TWEED_BEND = 0.1, TWEED_BEND2 = 0.03;    // square-law bend of each stage (V1B's is flattened by its cathode feedback)
 
-function liteInit(L, model, T) {
-  L.s = new Float64Array(6); // filter states
-  L.a = {
+type LiteState = ReturnType<typeof liteInit>;
+function liteInit(model: Model, T: number) {
+  const s = new Float64Array(6); // filter states
+  const a = {
     in: pole(15.6, T),            // TS: C1 0.02u into the 510K bias; Fuzz: C1 2.2u; Tweed: unused
     hp: pole(720, T),             // TS: R4 4K7 + C3 47n
     tone: pole(723, T),           // TS: R7 1K + C5 0.22u
     miller: pole(14000, T),       // Tweed: 68K stopper into V1A's Miller capacitance
     out: pole(model === 'tweed' ? 33 : model === 'fuzz' ? 32 : 1.6, T), // output coupling
   };
+  return { vd: 0, s, a, fb: 0, g: 0 };
 }
-function liteFb(P, T) { return pole(1 / (2 * Math.PI * (51e3 + P.drive) * 51e-12), T); } // TS: C4 across the feedback
+function liteFb(P: CircuitValues, T: number) { return pole(1 / (2 * Math.PI * (51e3 + P.drive) * 51e-12), T); } // TS: C4 across the feedback
 
 
 // one lite step at the oversampled rate: x in volts at the input jack, returns volts out
-function liteStep(model, L, P, x) {
+function liteStep(model: Model, L: LiteState, P: CircuitValues, x: number) {
   const st = L.s, a = L.a;
   if (model === 'ts808') {
     const x1 = x - (st[0] = st[0] + (1 - a.in) * (x - st[0]));          // input coupling high-pass
@@ -830,7 +916,7 @@ function liteStep(model, L, P, x) {
 //   Tweed  grid current through each coupling cap (into V1B and the 6V6) charges
 //          it and shifts the bias: blocking, sag and recovery
 const TS2 = { R4: 4.7e3, C3: 0.047e-6, C4: 51e-12, Is: 2.52e-9, nvt: 1.752 * 0.025852 };
-function tsFeedback(L, P, i, T) {
+function tsFeedback(L: LiteState, P: CircuitValues, i: number, T: number) {
   // solve i = vd/Rf + C4 (vd - vd0)/T + 2 Is sinh(vd/nVt) for vd (backward Euler on C4)
   const g = 1 / (51e3 + P.drive) + TS2.C4 / T, rhs = i + TS2.C4 / T * L.vd, nvt = TS2.nvt, k = 2 * TS2.Is;
   let v = L.vd;
@@ -845,7 +931,7 @@ function tsFeedback(L, P, i, T) {
   L.vd = v;
   return v;
 }
-function liteStep2(model, L, P, x, T) {
+function liteStep2(model: Model, L: LiteState, P: CircuitValues, x: number, T: number) {
   const st = L.s, a = L.a;
   if (model === 'ts808') {
     const x1 = x - (st[0] = st[0] + (1 - a.in) * (x - st[0]));
@@ -884,28 +970,39 @@ function liteStep2(model, L, P, x, T) {
 }
 
 class ColourCircuit {
-  constructor(sampleRate, opts = {}) {
+  declare fs: number; declare lite: boolean; declare lite2: boolean;
+  declare os: number; declare T: number; declare ovs: Oversampler; declare osBuf: Float64Array;
+  declare p: ColourParams; declare P: CircuitValues; declare def: CircuitSpec;
+  declare alKey: AutoLevelKey;
+  declare driveNow: number; declare driveMid: number;
+  declare slewA: number; declare slewTick: number; declare slewCount: number;
+  declare inGain: number; declare outGainBase: number; declare outGain: number;
+  declare L: LiteState;
+  declare cir: Circuit; declare u: Float64Array; declare ixOut: number; declare ixClip: number; declare dc: number;
+  declare steps: number; declare peak: number;
+
+  constructor(sampleRate: number, opts: ColourOptions = {}) {
     this.fs = sampleRate;
     this.lite = opts.quality === 'lite' || opts.quality === 'lite2'; this.lite2 = opts.quality === 'lite2';
     this.os = this.lite ? 4 : opts.oversample || 1;
     this.T = 1 / (this.fs * this.os);
     this.ovs = new Oversampler(this.os);
     this.p = Object.assign({}, DEFAULTS);
-    for (const k of Object.keys(DEFAULTS)) if (opts[k] !== undefined) this.p[k] = opts[k];
+    takeParams(this.p, opts);
     this.osBuf = new Float64Array(this.os);
     this.steps = 0; this.peak = 0;
     this._build();
   }
 
   _build() {
-    const def = this.def = CIRCUITS[this.p.model];
+    const def: CircuitSpec = this.def = CIRCUITS[this.p.model];
     if (!def) throw new Error('unknown circuit ' + this.p.model);
-    this.P = {};
+    this.P = { drive: 0, fuzz: 0, gvol: 0, vol: 0 };
     this.driveNow = this.driveMid = this.p.drive;
     def.setDrive(this.P, this.driveNow);
-    this.alKey = this.p.model + (this.lite2 ? 'Lite2' : this.lite ? 'Lite' : '');
+    this.alKey = `${this.p.model}${this.lite2 ? AUTO_LEVEL_SUFFIX.lite2 : this.lite ? AUTO_LEVEL_SUFFIX.lite : ''}`;
     if (this.lite) {
-      this.L = { vd: 0 }; liteInit(this.L, this.p.model, this.T); this._liteDrive();
+      this.L = liteInit(this.p.model, this.T); this._liteDrive();
       this.slewCount = 0; this._derive(); return;
     }
     this.cir = new Circuit(def.build(this.P), this.T);
@@ -934,9 +1031,9 @@ class ColourCircuit {
     this.outGain = this.outGainBase * (p.autoLevel ? autoLevelGain(this.alKey, this.driveNow) : 1);
   }
 
-  setParams(o = {}) {
+  setParams(o: Partial<ColourParams> = {}) {
     const modelChange = o.model !== undefined && o.model !== this.p.model;
-    for (const k of Object.keys(DEFAULTS)) if (o[k] !== undefined) this.p[k] = o[k];
+    takeParams(this.p, o);
     if (modelChange) this._build(); else this._derive();
   }
 
@@ -949,7 +1046,7 @@ class ColourCircuit {
     };
   }
 
-  _processLite(input, output, n) {
+  _processLite<O extends Samples>(input: Samples, output: O, n: number) {
     const os = this.os, buf = this.osBuf, L = this.L, P = this.P, model = this.p.model, target = this.p.drive;
     let gliding = this.driveNow !== target;
     for (let s = 0; s < n; s++) {
@@ -972,7 +1069,7 @@ class ColourCircuit {
 
   readPeaks() { const p = this.peak; this.peak = 0; return { clip: p }; }
 
-  process(input, output, n = input.length) {
+  process<O extends Samples>(input: Samples, output: O, n = input.length): O {
     if (this.lite) return this._processLite(input, output, n);
     const os = this.os, buf = this.osBuf, C = this.cir, u = this.u, io = this.ixOut, ic = this.ixClip;
     const target = this.p.drive;
@@ -1002,4 +1099,5 @@ class ColourCircuit {
   }
 }
 
-export { ColourCircuit, Circuit, Netlist, CIRCUITS, MODELS, DEFAULTS, AUTO_LEVEL_DB };
+export { ColourCircuit, Circuit, Netlist, CIRCUITS, MODELS, DEFAULTS, AUTO_LEVEL_DB, AUTO_LEVEL_SUFFIX };
+export type { ColourOptions, ColourParams, ColourQuality, Model };

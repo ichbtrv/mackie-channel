@@ -9,14 +9,14 @@ import { ColourCircuit } from '../colour-circuits-core.ts';
 const headerPath = path.join(import.meta.dirname, '..', 'plugin', 'Source', 'OversamplerTaps.h');
 const factors = [2, 3, 4];
 
-function cHex(v) {
+function cHex(v: number) {
   const bits = new DataView(new ArrayBuffer(8)); bits.setFloat64(0, v);
   const hi = bits.getUint32(0), exponent = ((hi >>> 20) & 0x7ff) - 1023;
   const mantissa = (hi & 0xfffff).toString(16).padStart(5, '0') + bits.getUint32(4).toString(16).padStart(8, '0');
   return `${v < 0 ? '-' : ''}0x1.${mantissa}p${exponent < 0 ? '' : '+'}${exponent}`;
 }
-function cTable(factor) {
-  const h = Array.from(new Oversampler(factor).h, cHex), rows = [];
+function cTable(factor: number) {
+  const h = Array.from(new Oversampler(factor).h, cHex), rows: string[] = [];
   for (let i = 0; i < h.length; i += 4) rows.push('    ' + h.slice(i, i + 4).join(', ') + ',');
   return `static const double TAPS_${factor}x16[${h.length}] = {\n${rows.join('\n')}\n};\n`;
 }
@@ -24,7 +24,7 @@ function cTable(factor) {
 const header = '// Generated from PRESET_TAPS in mackie-channel-core.ts by node tools/taps.ts --write. Do not edit.\n' + factors.map(cTable).join('');
 if (process.argv[2] === '--write') fs.writeFileSync(headerPath, header);
 
-const problems = [];
+const problems: string[] = [];
 for (const factor of factors) {
   const want = new Oversampler(factor).h, got = new ColourCircuit(48000, { model: 'ts808', oversample: factor }).ovs.h;
   if (want.length !== got.length || want.some((v, i) => v !== got[i])) problems.push(`colour-circuits-core.ts: the ${factor}x taps differ. Copy PRESET_TAPS from mackie-channel-core.ts.`);

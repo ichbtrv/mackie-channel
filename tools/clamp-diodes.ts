@@ -1,11 +1,11 @@
 // Do the CR1604-VLZ's clamp diodes D101 and D102 ever conduct? They are left out of the
 // netlist because they don't: this adds them back and prints the most forward voltage each sees.
 //   node tools/clamp-diodes.ts
-import { Circuit, stageAVlz, trimResistance, MODELS, DEFAULTS } from '../mackie-channel-core.ts';
+import { Circuit, stageAVlz, trimResistance, MODELS, DEFAULTS, type Input } from '../mackie-channel-core.ts';
 const fs = 192000, T = 1 / fs;
-function run(input, drive, dbfs, wave) {
+function run(input: Input, drive: number, dbfs: number, wave: 'sine' | 'square') {
   const P = { input, trimOhms: trimResistance(drive, 'vlz') }, amp = DEFAULTS.fullScaleVolts * Math.pow(10, dbfs / 20);
-  const make = (diodes) => {
+  const make = (diodes: boolean) => {
     const net = stageAVlz(P);
     if (diodes) { net.D('VEE', 'Nn', MODELS['1N4148']); net.D('VEE', 'Np', MODELS['1N4148']); } // D101, D102
     net.out('d101', 'Nn'); net.out('d102', 'Np');
@@ -22,4 +22,4 @@ function run(input, drive, dbfs, wave) {
   }
   console.log(`${input.padEnd(4)} drive ${String(drive).padEnd(3)} ${wave.padEnd(6)} ${String(dbfs).padStart(3)} dBFS: most forward D101 ${d101.toFixed(2)} V, D102 ${d102.toFixed(2)} V, output changes by up to ${diff.toExponential(1)} V, unconverged ${with_.fails + without.fails}`);
 }
-for (const input of ['line', 'mic']) for (const drive of [0, 0.5, 1]) for (const dbfs of [0, 12]) for (const wave of ['sine', 'square']) run(input, drive, dbfs, wave);
+for (const input of ['line', 'mic'] as const) for (const drive of [0, 0.5, 1]) for (const dbfs of [0, 12]) for (const wave of ['sine', 'square'] as const) run(input, drive, dbfs, wave);

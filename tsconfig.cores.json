@@ -1,0 +1,9 @@
+{
+  // The cores alone, with no DOM or Node types, so a core that uses either fails.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["esnext"],
+    "types": []
+  },
+  "include": ["mackie-channel-core.ts", "colour-circuits-core.ts"]
+}

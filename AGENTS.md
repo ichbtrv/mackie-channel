@@ -94,7 +94,7 @@ See [`docs/operations/00_development.md`](./docs/operations/00_development.md) f
 
 ## Verifying
 
-- After a JS core change, run `node tools/unit.ts`, `node tools/test.ts` and `node tools/quality.ts` before and after it. For the colour circuits, run `node tools/colour-thd.ts`. CI builds the pages and runs no tests.
+- After a JS core change, run `node tools/unit.ts`, `node tools/test.ts` and `node tools/quality.ts` before and after it. For the colour circuits, run `node tools/colour-thd.ts`. After any TypeScript change, run `pnpm typecheck`, the only one of these that CI runs.
 - These scripts exit 0 even when the numbers are wrong. Compare the output yourself.
 - After a page or worklet change, run `pnpm build`, then play a sample on both pages.
 - After a plugin or C++ change, build both plugins and run `plugin/tools/nulltest.sh`. If you can't build it, say so.

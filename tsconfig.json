@@ -1,0 +1,16 @@
+{
+  "compilerOptions": {
+    "noEmit": true,
+    "strict": true,
+    "target": "esnext",
+    "lib": ["esnext", "dom"],
+    "types": ["node"],
+    "module": "nodenext", // imports must name the file, .ts included, as Node needs
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+    "skipLibCheck": true
+  },
+  "include": ["*.ts", "tools", "plugin/tools"]
+}

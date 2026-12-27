@@ -9,9 +9,12 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "typecheck": "tsc && tsc -p tsconfig.cores.json"
   },
   "devDependencies": {
+    "@types/node": "24.19.5",
+    "typescript": "7.1.2",
     "vite": "8.4.6"
   }
 }

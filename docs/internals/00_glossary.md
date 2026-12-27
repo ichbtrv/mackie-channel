@@ -22,7 +22,7 @@ Shared vocabulary for mackie-channel. One line per term. This is not a feature i
 
 ## Model
 
-- **Core** — a DSP file with no UI, Web Audio or JUCE code in it. There are two in JS, and each has a C++ twin.
+- **Core** — a DSP file with no UI, Web Audio or JUCE code in it. There are two in TypeScript, called the JS cores, and each has a C++ twin.
 - **Twin** — the C++ port of a JS core, statement by statement, in [`plugin/Source/`](../../plugin/Source/MackieChannelCore.cpp).
 - **Null test** — rendering the same input through the JS core and the VST3 and subtracting. A perfect port leaves a residual of `-inf`. See [`nulltest.sh`](../../plugin/tools/nulltest.sh).
 - **Netlist** — the list of parts and the nodes they connect, which the solver turns into matrices.

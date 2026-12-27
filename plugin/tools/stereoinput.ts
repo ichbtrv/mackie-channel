@@ -16,7 +16,7 @@ if (kind === 'split' || kind === 'rejoin') {
   right = left.slice(); right.set(left.slice(from, to).reverse(), from);
 } else if (kind !== 'own') { console.error(`unknown kind ${kind}. Use own, split or rejoin.`); process.exit(1); }
 if (kind === 'rejoin') {
-  const loop = left, n = loop.length + 25 * sr, longer = (x) => Float32Array.from({ length: n }, (_, i) => (i < x.length ? x : loop)[i % loop.length]);
+  const loop = left, n = loop.length + 25 * sr, longer = (x: Float32Array) => Float32Array.from({ length: n }, (_, i) => (i < x.length ? x : loop)[i % loop.length]);
   left = longer(left); right = longer(right);
 }
 if (left.every((v, i) => v === right[i])) { console.error(`${wav}: left and right are the same, so this tests nothing`); process.exit(1); }

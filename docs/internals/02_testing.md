@@ -4,12 +4,13 @@ description: What to test, how to prove a fix, and which commands to run.
 
 # Testing
 
-There is no test runner, linter or typechecker. CI only builds the pages. The checks are scripts that print measurements. **Apart from `taps.ts`, they exit 0 whatever the numbers say** (`nulltest.sh` fails only on its `rejoin` check, and `render-hash.ts` only on a missing sample, an error in a core, or NaN or Infinity in the output), so read the output and compare it with a run from before your change.
+There is no test runner or linter. CI runs the type check and builds the pages. The other checks are scripts that print measurements. **Apart from `taps.ts`, they exit 0 whatever the numbers say** (`nulltest.sh` fails only on its `rejoin` check, and `render-hash.ts` only on a missing sample, an error in a core, or NaN or Infinity in the output), so read the output and compare it with a run from before your change.
 
 ## Commands
 
 | Command | Use it for |
 | --- | --- |
+| `pnpm typecheck` | A wrong option, Quality, mixer, circuit or part name, and a core that uses a DOM or Node API. Needs `pnpm install`. It doesn't read the scripts inside `index.html` and `circuits.html` |
 | `node tools/unit.ts` | The solver on tiny circuits: an inverting amp and a PNP bias point. The PNP reads 0.76 V, although the script says to expect about 0.65 |
 | `node tools/test.ts` | Mackie gain against theory, and distortion, at several Drive settings. Gain falls short of theory where the signal clips |
 | `node tools/eq.ts` | EQ and lo cut frequency response |

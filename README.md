@@ -31,9 +31,9 @@ The last number is Drive, from 0 to 1. This writes a 16-bit mono file at 4x over
 
 ## Use the core in your own code
 
-`mackie-channel-core.ts` is an ES module with no dependencies and no UI or Web Audio code.
+`mackie-channel-core.ts` is a TypeScript module with no dependencies and no UI or Web Audio code. Node 24.12 and newer run it as it is. For a browser, use a bundler that reads TypeScript, such as Vite.
 
-```js
+```ts
 import { MackieChannel } from './mackie-channel-core.ts';
 
 const channel = new MackieChannel(48000, { quality: 'high', drive: 0.6 });

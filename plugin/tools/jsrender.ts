@@ -8,15 +8,17 @@ import fs from 'node:fs';
 import { MackieChannel } from '../../mackie-channel-core.ts';
 import { ColourCircuit } from '../../colour-circuits-core.ts';
 import { readWav } from '../../tools/wav.ts';
+import { envCircuit, envMixer, quality } from '../../tools/args.ts';
 const [,, inp, inRaw, outRaw, drive, os = '4', block, drive2, at] = process.argv;
-const rawIn = (f) => { const b = fs.readFileSync(f); return { sr: +(process.env.SR || 44100), chans: [new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length))] }; };
+const rawIn = (f: string) => { const b = fs.readFileSync(f); return { sr: +(process.env.SR || 44100), chans: [new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length))] }; };
 const w = inp.endsWith('.f32') ? rawIn(inp) : readWav(inp);
 const n = w.chans[0].length, x = new Float32Array(n);
 for (let i = 0; i < n; i++) { let s = 0; for (const c of w.chans) s += c[i]; x[i] = s / w.chans.length; }
 fs.writeFileSync(inRaw, Buffer.from(x.buffer));
 // a host parameter is a float, so the drive values are rounded to float32 the way the plugin sees them
-const m = process.env.CIRCUIT ? new ColourCircuit(w.sr, { model: process.env.CIRCUIT, drive: Math.fround(+drive), oversample: +os || 1, quality: os === 'lite' ? 'lite' : undefined })
-  : new MackieChannel(w.sr, Object.assign({ mixer: process.env.MIXER, drive: Math.fround(+drive) }, isNaN(+os) ? { quality: os } : { oversample: +os }));
+const model = envCircuit();
+const m = model ? new ColourCircuit(w.sr, { model, drive: Math.fround(+drive), oversample: +os || 1, quality: os === 'lite' ? 'lite' : undefined })
+  : new MackieChannel(w.sr, { mixer: envMixer(), drive: Math.fround(+drive), ...(isNaN(+os) ? { quality: quality(os) } : { oversample: +os }) });
 const tail = Math.ceil(m.info().latencySamples), xx = new Float32Array(n + tail), yy = new Float32Array(n + tail); xx.set(x);
 const B = block ? +block : xx.length;
 for (let s = 0; s < xx.length; s += B) {

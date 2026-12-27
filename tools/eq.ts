@@ -1,7 +1,7 @@
 // frequency response of stage B (EQ) for given pot settings
 import * as core from '../mackie-channel-core.ts';
 const fs = 96000, T = 1 / fs;
-function resp(P, freqs) {
+function resp(P: core.StageBValues, freqs: number[]) {
   return freqs.map((f) => {
     const c = new core.Circuit(core.stageB(P), T); const u = new Float64Array([0, 16, -16]); c.settle(u, T);
     const N = Math.max(9600, Math.round(fs * 20 / f)); let re = 0, im = 0, cnt = 0;
@@ -12,7 +12,7 @@ function resp(P, freqs) {
 }
 const freqs = [30, 80, 250, 1000, 2500, 8000, 12000, 18000];
 const base = { loCut: false, hi: .5, low: .5, mid: .5, freqOhms: 500000 * 0.1 };
-const show = (name, P) => console.log(name.padEnd(22), resp(Object.assign({}, base, P), freqs).map((d) => d.toFixed(1).padStart(6)).join(''));
+const show = (name: string, P: Partial<core.StageBValues>) => console.log(name.padEnd(22), resp(Object.assign({}, base, P), freqs).map((d) => d.toFixed(1).padStart(6)).join(''));
 console.log(' '.repeat(22), freqs.map((f) => String(f).padStart(6)).join(''));
 show('flat', {});
 show('hi full cw', { hi: 0 }); show('hi full ccw', { hi: 1 });

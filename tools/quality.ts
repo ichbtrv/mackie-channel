@@ -2,21 +2,23 @@
 //   node tools/quality.ts [config.json]   (MIXER=vlz measures the CR1604-VLZ)
 // Each config is { name, opts } passed to MackieChannel. The residual is the
 // difference from the reference, as dB under the reference's RMS and peak.
-import { MackieChannel } from '../mackie-channel-core.ts';
+import { MackieChannel, type ChannelOptions } from '../mackie-channel-core.ts';
+import { envMixer } from './args.ts';
 import { readWav } from './wav.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 const dir = path.join(import.meta.dirname, '..', 'samples');
 const files = fs.readdirSync(dir).filter((f) => f.endsWith('.wav'));
 const drives = (process.env.DRIVES || '0,0.15,0.3,0.6,1').split(',').map(Number);
-const configs = process.argv[2] ? JSON.parse(fs.readFileSync(process.argv[2])) : [
+interface Config { name: string; opts: ChannelOptions }
+const configs: Config[] = process.argv[2] ? JSON.parse(fs.readFileSync(process.argv[2], 'utf8')) : [
   { name: 'high', opts: { quality: 'high' } },
   { name: 'normal', opts: { quality: 'normal' } },
   { name: 'eco', opts: { quality: 'eco' } },
 ];
-const ref = { name: 'reference 4x', opts: { oversample: 4 } };
-function render(x, sr, drive, opts) {
-  const m = new MackieChannel(sr, Object.assign({ drive, mixer: process.env.MIXER }, opts));
+const ref: Config = { name: 'reference 4x', opts: { oversample: 4 } };
+function render(x: Float64Array, sr: number, drive: number, opts: ChannelOptions) {
+  const m = new MackieChannel(sr, { drive, mixer: envMixer(), ...opts });
   const lat = m.info().latencySamples, tail = Math.ceil(lat);
   const xx = new Float64Array(x.length + tail); xx.set(x);
   const y = new Float64Array(xx.length);
@@ -25,7 +27,7 @@ function render(x, sr, drive, opts) {
   const secs = Number(process.hrtime.bigint() - t0) / 1e9;
   return { y: y.subarray(tail), secs };
 }
-function fft(re, im) { // in place, radix 2
+function fft(re: Float64Array, im: Float64Array) { // in place, radix 2
   const n = re.length;
   for (let i = 1, j = 0; i < n; i++) { let b = n >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; } }
   for (let len = 2; len <= n; len <<= 1) { const a = -2 * Math.PI / len, wr = Math.cos(a), wi = Math.sin(a);
@@ -33,17 +35,18 @@ function fft(re, im) { // in place, radix 2
       re[q] = re[p] - tr; im[q] = im[p] - ti; re[p] += tr; im[p] += ti; const t = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = t; } } }
 }
 // octave-band levels 31.5 Hz .. 16 kHz of the whole signal, dB
-function bands(y, sr) {
+function bands(y: Float64Array, sr: number) {
   let n = 1; while (n < y.length) n <<= 1;
   const re = new Float64Array(n), im = new Float64Array(n); re.set(y); fft(re, im);
-  const out = [];
+  const out: number[] = [];
   for (let c = 31.25; c <= 16000; c *= 2) { let e = 0; const lo = Math.floor(c / Math.SQRT2 * n / sr), hi = Math.ceil(c * Math.SQRT2 * n / sr);
     for (let k = lo; k < hi && k < n / 2; k++) e += re[k] * re[k] + im[k] * im[k]; out.push(10 * Math.log10(e + 1e-30)); }
   return out;
 }
-const db = (v) => (20 * Math.log10(v)).toFixed(1);
-const res = {}; let refSecs = 0, audio = 0;
-for (const c of configs) res[c.name] = { worstRms: -Infinity, worstPk: -Infinity, secs: 0, rows: [] };
+const db = (v: number) => (20 * Math.log10(v)).toFixed(1);
+interface Result { worstRms: number; worstPk: number; worstBand: number; secs: number; rows: string[] }
+const res: Record<string, Result> = {}; let refSecs = 0, audio = 0;
+for (const c of configs) res[c.name] = { worstRms: -Infinity, worstPk: -Infinity, worstBand: 0, secs: 0, rows: [] };
 for (const f of files) {
   const w = readWav(path.join(dir, f)), n = w.chans[0].length, x = new Float64Array(n);
   for (let i = 0; i < n; i++) { let s = 0; for (const c of w.chans) s += c[i]; x[i] = s / w.chans.length; }
@@ -57,7 +60,7 @@ for (const f of files) {
       e = Math.sqrt(e / (n - 128));
       const bR = bands(R.y, w.sr), bX = bands(y, w.sr), top = Math.max(...bR);
       let bd = 0; for (let k = 0; k < bR.length; k++) if (bR[k] > top - 50) bd = Math.max(bd, Math.abs(bX[k] - bR[k]));
-      const r = res[c.name]; r.worstBand = Math.max(r.worstBand || 0, bd); r.worstRms = Math.max(r.worstRms, 20 * Math.log10(e / rr || 1e-30)); r.worstPk = Math.max(r.worstPk, 20 * Math.log10(ep / rp || 1e-30));
+      const r = res[c.name]; r.worstBand = Math.max(r.worstBand, bd); r.worstRms = Math.max(r.worstRms, 20 * Math.log10(e / rr || 1e-30)); r.worstPk = Math.max(r.worstPk, 20 * Math.log10(ep / rp || 1e-30));
       r.rows.push(`${f.replace('.wav', '').padEnd(16)} drive ${String(d).padEnd(4)} residual ${db(e / rr).padStart(6)} dB rms, ${db(ep / rp).padStart(6)} dB peak, octave bands within ${bd.toFixed(2)} dB`);
     }
   }
