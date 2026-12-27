@@ -1,10 +1,11 @@
+import { Circuit } from '../circuit-solver.ts';
 import * as core from '../mackie-channel-core.ts';
 import { envMixer } from './args.ts';
 const mixer = envMixer() || 'vlzpro', { stageA } = core.MIXERS[mixer];
 const [drive, f, amp] = process.argv.slice(2).map(Number);
 const P: core.StageAValues = { input: 'line', trimOhms: core.trimResistance(drive, mixer) };
 const fs = 96000, T = 1 / fs;
-const A = new core.Circuit(stageA(P), T);
+const A = new Circuit(stageA(P), T);
 const u = new Float64Array([0, 0, 16, -16]); A.settle(u, T);
 const names = A.outNames; let prevIt = A.iters, prevSub = A.substeps;
 for (let n = 0; n < fs * 0.004; n++) {

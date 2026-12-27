@@ -1,6 +1,6 @@
 # Colourbox VLZ and Colourbox VLZ Pro (VST3)
 
-The circuit models in `../mackie-channel-core.ts` and `../colour-circuits-core.ts` as two VST3 effects, built from one source. This page is for building and changing them. To use them, read the [user guide](../docs/user/README.md).
+The circuit models in `../mackie-channel-core.ts` and `../colour-circuits-core.ts`, with their solver `../circuit-solver.ts`, as two VST3 effects, built from one source. This page is for building and changing them. To use them, read the [user guide](../docs/user/README.md).
 
 | Plugin | Its [Mackie](../docs/internals/04_circuits.md#which-mixers-these-are) | Target | Plugin code | Bundle id |
 | --- | --- | --- | --- | --- |
@@ -73,7 +73,7 @@ To find where a port goes wrong, use `tools/corerender.cpp`. It runs the C++ cor
 
 ## How it works
 
-- **Sound:** `Source/MackieChannelCore.cpp` and `Source/ColourCircuitsCore.cpp` repeat the JS statement by statement, in the same order of floating-point operations. When a JS core changes, make the same change here and run the null test.
+- **Sound:** `Source/MackieChannelCore.cpp` and `Source/ColourCircuitsCore.cpp` repeat the JS statement by statement, in the same order of floating-point operations. When a JS core or the solver changes, make the same change here and run the null test.
 - **Stereo:** each channel has its own circuit, under the same controls. A mono bus has one.
 - **One circuit while both sides are the same:** the left circuit runs and its output is copied. When a block has any difference, the right circuit first becomes an exact copy of the left one, then both run. So each side gives what a circuit of its own would, and there is no step to hear.
 - **Back to one circuit:** only in live playback, after a second in which the inputs were identical and the two outputs stayed within −132 dBFS of each other. So the change itself adds a step of at most −132 dBFS. In the null test it took 3 to 19 seconds, because the coupling capacitors have to forget the difference. A bounce keeps both circuits, so it stays exact.

@@ -2,7 +2,8 @@
  * MackieChannelCore.h
  *
  * One input channel of a Mackie 1604-VLZ Pro or CR1604-VLZ (sources: see the JS header).
- * C++ twin of ../../mackie-channel-core.ts, ported line for line: same
+ * C++ twin of ../../mackie-channel-core.ts and its solver,
+ * ../../circuit-solver.ts, ported line for line: same
  * netlists, same node numbering, same order of every floating-point
  * operation, so the plugin nulls against the JS renders. No JUCE in here,
  * so tools/nulltest can build it on its own. Change the two together.
@@ -71,7 +72,7 @@ struct Netlist
 };
 
 // ============================================================================
-// Compiled circuit (see the JS for the derivation)
+// Compiled circuit (see circuit-solver.ts for the derivation)
 // ============================================================================
 class Circuit
 {
