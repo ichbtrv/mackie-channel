@@ -7,4 +7,4 @@ const A = new core.Circuit(stageA(P), T);
 const u = new Float64Array([0, 0, 16, -16]);
 A.reac.forEach((re) => { re.be = true; });
 A.setT(1e-3);
-for (let n = 0; n < 30; n++) { const it = A.step(u, 200); if (n % 3 == 0) console.log(n, it, A.outNames.map((k, j) => k + '=' + A.y[j].toFixed(3)).join(' ')); }
+for (let n = 0; n < 30; n++) { const before = A.iters; A.step(u); const it = A.iters - before; if (n % 3 == 0) console.log(n, it, A.outNames.map((k, j) => k + '=' + A.y[j].toFixed(3)).join(' ')); }
