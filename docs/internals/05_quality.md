@@ -21,7 +21,7 @@ These are for the 1604-VLZ Pro:
 
 - **The CR1604-VLZ** is as close to its own High: octave bands within 0.03 dB at Normal, 0.09 dB at Eco, and for Lite 0.7 dB up to Drive 0.6 and 6.6 dB at full Drive. Set `MIXER=vlz`. Its CPU hasn't been measured on a quiet machine.
 - **CPU** is one core of an Apple M3, for one mono circuit in the C++ core at 23.6 dB of line gain, which is Drive 0.72. The saw is at 3.5 kHz. A stereo track with different sides runs two circuits, so double it: at High, a bright one doesn't fit on one core.
-- **The difference** comes from `node tools/quality.js`, on the four bass samples at Drive 0 to 1. Pass it a config file to measure Lite; the format is at the top of the script.
+- **The difference** comes from `node tools/quality.ts`, on the four bass samples at Drive 0 to 1. Pass it a config file to measure Lite; the format is at the top of the script.
 - **Bright, hard-driven sound costs most,** because the solver needs more steps while the op-amps hit their rails. You can't cap that without changing High's sound.
 - **Lite** is the line pad, the preamp gain with the gain leg's capacitor as a real one, a hard clip at the output amp's rail, and auto level.
 

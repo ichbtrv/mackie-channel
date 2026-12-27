@@ -205,9 +205,9 @@ select { font: 13px var(--f-body); background: var(--card); color: var(--ink); b
 </div>
 
 <script type="module">
-import * as Core from './mackie-channel-core.js';
-import workletUrl from './mackie-channel-worklet.js?worker&url';
-import { openWorkletNode } from './worklet-node.js';
+import * as Core from './mackie-channel-core.ts';
+import workletUrl from './mackie-channel-worklet.ts?worker&url';
+import { openWorkletNode } from './worklet-node.ts';
 import bass19 from './samples/19-bass-6a.wav';
 import arabianSub from './samples/arabian-sub-6a.wav';
 import auraBass from './samples/aura-bass-9b.wav';

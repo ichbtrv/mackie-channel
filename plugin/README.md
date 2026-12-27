@@ -1,6 +1,6 @@
 # Colourbox VLZ and Colourbox VLZ Pro (VST3)
 
-The circuit models in `../mackie-channel-core.js` and `../colour-circuits-core.js` as two VST3 effects, built from one source. This page is for building and changing them. To use them, read the [user guide](../docs/user/README.md).
+The circuit models in `../mackie-channel-core.ts` and `../colour-circuits-core.ts` as two VST3 effects, built from one source. This page is for building and changing them. To use them, read the [user guide](../docs/user/README.md).
 
 | Plugin | Its [Mackie](../docs/internals/04_circuits.md#which-mixers-these-are) | Target | Plugin code | Bundle id |
 | --- | --- | --- | --- | --- |
@@ -67,9 +67,9 @@ MIXERS=vlz SAMPLES="19-bass-6a" PARTS="stereo rejoin" plugin/tools/nulltest.sh
 | Linux x86-64, Tube Screamer with Drive moving | 85 samples differ, by −144.5 dBFS at most. Cause not found |
 | Apple M3, Node 26.15.1, both plugins | Everything the script runs matches exactly |
 
-To find where a port goes wrong, use `tools/corerender.cpp`. It runs the C++ core without JUCE. Compare it with `tools/jsrender.js`. Set `MIXER=vlz` on both for the CR1604-VLZ, and `CIRCUIT=ts808`, `fuzz` or `tweed` on both for a colour circuit.
+To find where a port goes wrong, use `tools/corerender.cpp`. It runs the C++ core without JUCE. Compare it with `tools/jsrender.ts`. Set `MIXER=vlz` on both for the CR1604-VLZ, and `CIRCUIT=ts808`, `fuzz` or `tweed` on both for a colour circuit.
 
-**Use Drive values that a float holds exactly,** such as 0.25 or 0.5, when you compare those two. A host sends Drive as a 32-bit float, so `jsrender.js` rounds it and `corerender` doesn't.
+**Use Drive values that a float holds exactly,** such as 0.25 or 0.5, when you compare those two. A host sends Drive as a 32-bit float, so `jsrender.ts` rounds it and `corerender` doesn't.
 
 ## How it works
 

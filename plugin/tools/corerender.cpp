@@ -1,5 +1,5 @@
 // Core-only render: raw mono float32 in -> raw float32 out, the same steps as
-// tools/render.js (pad by the latency, trim it off). Optional drive automation:
+// tools/render.ts (pad by the latency, trim it off). Optional drive automation:
 //   corerender in.f32 out.f32 <drive> [oversample=4 | lite | eco | normal | high] [block=128] [drive2 at-sample]
 // MIXER=vlz renders the CR1604-VLZ instead of the 1604-VLZ Pro.
 // CIRCUIT=ts808|fuzz|tweed renders that colour circuit instead (oversample a number, or lite).

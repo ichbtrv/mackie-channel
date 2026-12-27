@@ -1,4 +1,4 @@
-// C++ twin of mackie-channel-core.js. Every function below is the JS function
+// C++ twin of mackie-channel-core.ts. Every function below is the JS function
 // of the same name, translated statement by statement. Keep them in step.
 #include "MackieChannelCore.h"
 #include "JsMath.h"

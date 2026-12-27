@@ -1,4 +1,4 @@
-// C++ twin of colour-circuits-core.js. Every function below is the JS function
+// C++ twin of colour-circuits-core.ts. Every function below is the JS function
 // of the same name, translated statement by statement. Keep them in step.
 #include "ColourCircuitsCore.h"
 #include "JsMath.h"

@@ -9,10 +9,10 @@
 // in identity (plugin/CMakeLists.txt) and in which mixer the Mackie circuit is.
 //
 // One Drive knob in front of a choice of circuits. The Circuit choice picks the plugin's
-// Mackie channel (MackieChannel, the C++ twin of mackie-channel-core.js)
-// or one of the colour circuits (ColourCircuit, the twin of colour-circuits-core.js):
+// Mackie channel (MackieChannel, the C++ twin of mackie-channel-core.ts)
+// or one of the colour circuits (ColourCircuit, the twin of colour-circuits-core.ts):
 // Tube Screamer, Fuzz Face, tweed Champ preamp. The Quality choice picks the Mackie
-// core's preset (High is 4x oversampling like tools/render.js); for the colour
+// core's preset (High is 4x oversampling like tools/render.ts); for the colour
 // circuits High runs them at 4x and the other settings at 2x.
 //
 // A stereo bus runs one circuit per channel under the same controls, and only one circuit

@@ -108,7 +108,7 @@ The schematic calls the pot "10KZY", and we found no published curve for that co
 - **Small capacitors that act above about 90 kHz:** C110, C79, C367, C315, C316, C158, C182, C214, C237, C123, C112 and C103. On the CR1604-VLZ's pod board: C105, C106, C120, C128 and C129. The pod and main boards reuse numbers, so the preamp's C110 isn't the EQ's.
 - **L1, 4.7 µH:** worth −0.13 dB at 20 kHz at full gain.
 - **Op-amp slew rate:** the slowest op-amp crosses its whole swing in under one sample at 96 kHz.
-- **Clamp diodes D101 and D102 on the CR1604-VLZ.** They never conduct up to full scale on either input. Only a mic input driven 12 dB past full scale turns them on. Check with `node tools/clamp-diodes.js`.
+- **Clamp diodes D101 and D102 on the CR1604-VLZ.** They never conduct up to full scale on either input. Only a mic input driven 12 dB past full scale turns them on. Check with `node tools/clamp-diodes.ts`.
 - **The op-amps' input range.** When the CR1604-VLZ clips hard, U101A's inputs come within about 3 V of the −16 V rail. A real NJM4560 may misbehave there, and the model doesn't.
 - **Clamp diodes D56, D9, D40 and D24 on the Pro,** from the input transistors' bases to the ±16 V rails, and the RF beads L31 and L32.
 - **The load of the next stage on the preamp's output.** The stages are solved one after another, so U33A drives no load. The real load, estimated at 1.5K, would make it clip about 0.3 dB earlier.
@@ -118,12 +118,12 @@ The schematic calls the pot "10KZY", and we found no published curve for that co
 
 | Check | Result | Command |
 | --- | --- | --- |
-| Bias, Pro | Both servo outputs settle at 0.63 V, and the output at 0 V | `node tools/dc.js` |
-| Bias, CR1604-VLZ | The output settles at 0 V | `MIXER=vlz node tools/dc.js` |
-| Clean gain at 1 kHz, Pro | Below theory by up to 0.33 dB on line and 0.38 dB on mic | `node tools/test.js`, except at Drive 1, where its signal clips |
-| Clean gain at 1 kHz, CR1604-VLZ | Below theory by 0.33 dB at Drive 0, 0.48 dB at 0.7 and 1.32 dB at 1 | `MIXER=vlz node tools/test.js` |
-| EQ | High ±15 dB at 12 kHz, low ±15 dB at 80 Hz, mid ±15 dB | `node tools/eq.js` |
-| Lo cut | −4.5 dB at 80 Hz, −31 dB at 30 Hz | `node tools/eq.js` |
+| Bias, Pro | Both servo outputs settle at 0.63 V, and the output at 0 V | `node tools/dc.ts` |
+| Bias, CR1604-VLZ | The output settles at 0 V | `MIXER=vlz node tools/dc.ts` |
+| Clean gain at 1 kHz, Pro | Below theory by up to 0.33 dB on line and 0.38 dB on mic | `node tools/test.ts`, except at Drive 1, where its signal clips |
+| Clean gain at 1 kHz, CR1604-VLZ | Below theory by 0.33 dB at Drive 0, 0.48 dB at 0.7 and 1.32 dB at 1 | `MIXER=vlz node tools/test.ts` |
+| EQ | High ±15 dB at 12 kHz, low ±15 dB at 80 Hz, mid ±15 dB | `node tools/eq.ts` |
+| Lo cut | −4.5 dB at 80 Hz, −31 dB at 30 Hz | `node tools/eq.ts` |
 
 The first 0.32 dB of each gain gap is the EQ and fader stages, on both mixers. The CR1604-VLZ's extra loss at high Drive is its transistor pairs: they add about 0.55 Ω to a gain leg that is only 4.7 Ω at full Drive.
 
@@ -131,7 +131,7 @@ The first 0.32 dB of each gain gap is the EQ and fader stages, on both mixers. T
 
 1. Play a 1 kHz sine at a known level into the line input, with the trim at several marked positions.
 2. Record the direct out.
-3. Compare the gain and the second and third harmonics with what `tools/test.js` prints for the same level.
+3. Compare the gain and the second and third harmonics with what `tools/test.ts` prints for the same level.
 
 If the gain is wrong between the ends of the trim, suspect the taper first: `trimResistance` in the core.
 
@@ -144,7 +144,7 @@ If the gain is wrong between the ends of the trim, suspect the taper first: `tri
 | Tweed Champ, Fender 5F1 preamp | Two 12AX7 stages on 250 V, into the 6V6 grid | The 1M VOLUME pot between the stages |
 
 - 0 dBFS is 1 V peak at the circuit's input.
-- The values come from published schematics and analyses, named at the top of [the core](../../colour-circuits-core.js). Assumed device values are marked `ASSUMED` there.
+- The values come from published schematics and analyses, named at the top of [the core](../../colour-circuits-core.ts). Assumed device values are marked `ASSUMED` there.
 - The Champ's power stage and output transformer are not modelled.
 
 ## Drive and auto level
@@ -152,4 +152,4 @@ If the gain is wrong between the ends of the trim, suspect the taper first: `tri
 - **Auto level** lowers the output as Drive goes up, so you hear the tone change and not just the volume. Each circuit has a measured table: the K-weighted loudness (BS.1770) of the four bass samples at 21 Drive settings.
 - **It only holds for what it was measured on:** the line input, at the calibration above. `autoLevel: false` turns it off.
 - **Either Mackie at Drive 0** is at unity at 1 kHz, and 0.4 dB down at 20 Hz from the coupling capacitors and EQ.
-- **Drive slew** smooths a Drive change over 30 ms. In `node tools/slew.js`, a jump without it clicks at anything from 7 dB below the signal's peak to level with it. With it, every click is at least 69 dB below.
+- **Drive slew** smooths a Drive change over 30 ms. In `node tools/slew.ts`, a jump without it clicks at anything from 7 dB below the signal's peak to level with it. With it, every click is at least 69 dB below.

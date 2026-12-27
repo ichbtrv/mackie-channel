@@ -1,4 +1,4 @@
-// Generated from PRESET_TAPS in mackie-channel-core.js by node tools/taps.js --write. Do not edit.
+// Generated from PRESET_TAPS in mackie-channel-core.ts by node tools/taps.ts --write. Do not edit.
 static const double TAPS_2x16[32] = {
     0x1.f9cbd8597b397p-19, 0x1.c7ed462349162p-13, 0x1.1f70ae55092b5p-13, -0x1.3516ccc36d891p-10,
     -0x1.4ec77c913734ep-10, 0x1.abc3019a707abp-9, 0x1.6045a51263fa8p-8, -0x1.7ba931892f0f3p-8,
