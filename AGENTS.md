@@ -23,12 +23,12 @@ A new feature lands in both, together: sound changes and controls alike.
 
 Top-level folders only. Update this list when you add, move or remove one.
 
-- Root — the two JS cores and the two web pages, served as they are. Read [`01_architecture.md`](./docs/internals/01_architecture.md) first.
+- Root — the two JS cores, the two web pages with their worklets, and the Vite build. Read [`01_architecture.md`](./docs/internals/01_architecture.md) first.
 - `plugin/` — the two Colourbox VST3s, with the C++ twins of the cores. Read [`plugin/README.md`](./plugin/README.md) first.
 - `tools/` — Node scripts that render and measure the JS cores. See [`03_scripts.md`](./docs/internals/03_scripts.md).
 - `samples/` — the four bass samples that every measurement uses.
 - `renders/` — committed output for listening. No script reads it.
-- `icons/` — the app icon and its exports. `icon.svg` is the master.
+- `public/` — the web manifest, and in `icons/` the app icon and its exports. The build copies them as they are. `icon.svg` is the master.
 - `docs/` — project docs. See [Internal docs by area](#internal-docs-by-area).
 
 ## A note from the maintainers
@@ -94,8 +94,9 @@ See [`docs/operations/00_development.md`](./docs/operations/00_development.md) f
 
 ## Verifying
 
-- After a JS core change, run `node tools/unit.js`, `node tools/test.js` and `node tools/quality.js` before and after it. For the colour circuits, run `node tools/colour-thd.js`. CI runs no tests.
+- After a JS core change, run `node tools/unit.js`, `node tools/test.js` and `node tools/quality.js` before and after it. For the colour circuits, run `node tools/colour-thd.js`. CI builds the pages and runs no tests.
 - These scripts exit 0 even when the numbers are wrong. Compare the output yourself.
+- After a page or worklet change, run `pnpm build`, then play a sample on both pages.
 - After a plugin or C++ change, build both plugins and run `plugin/tools/nulltest.sh`. If you can't build it, say so.
 - Follow [`docs/internals/02_testing.md`](./docs/internals/02_testing.md) for what to test, how to prove a fix, and when a test is worth keeping. No sleeps or polling in tests.
 - When something fails, find the cause before retrying. Rerun only after you changed something or confirmed the failure was transient.

@@ -4,7 +4,7 @@ description: What each project script does and when to use it.
 
 # Scripts
 
-Plain Node scripts with no dependencies. Run them from the repo root. The ones that check a change are in [Testing](./02_testing.md).
+Plain Node scripts with no dependencies, so they run without `pnpm install`. Run them from the repo root. The ones that check a change are in [Testing](./02_testing.md).
 
 ## Common scripts
 

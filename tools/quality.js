@@ -2,10 +2,11 @@
 //   node tools/quality.js [config.json]   (MIXER=vlz measures the CR1604-VLZ)
 // Each config is { name, opts } passed to MackieChannel. The residual is the
 // difference from the reference, as dB under the reference's RMS and peak.
-const { MackieChannel } = require('../mackie-channel-core.js');
-const { readWav } = require('./wav.js');
-const fs = require('fs'), path = require('path');
-const dir = path.join(__dirname, '..', 'samples');
+import { MackieChannel } from '../mackie-channel-core.js';
+import { readWav } from './wav.js';
+import fs from 'node:fs';
+import path from 'node:path';
+const dir = path.join(import.meta.dirname, '..', 'samples');
 const files = fs.readdirSync(dir).filter((f) => f.endsWith('.wav'));
 const drives = (process.env.DRIVES || '0,0.15,0.3,0.6,1').split(',').map(Number);
 const configs = process.argv[2] ? JSON.parse(fs.readFileSync(process.argv[2])) : [

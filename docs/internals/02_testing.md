@@ -4,7 +4,7 @@ description: What to test, how to prove a fix, and which commands to run.
 
 # Testing
 
-There is no test runner, linter or typechecker, and CI runs no tests. The checks are scripts that print measurements. **Apart from `taps.js`, they exit 0 whatever the numbers say** (`nulltest.sh` fails only on its `rejoin` check, and `render-hash.js` only on a missing sample, an error in a core, or NaN or Infinity in the output), so read the output and compare it with a run from before your change.
+There is no test runner, linter or typechecker. CI only builds the pages. The checks are scripts that print measurements. **Apart from `taps.js`, they exit 0 whatever the numbers say** (`nulltest.sh` fails only on its `rejoin` check, and `render-hash.js` only on a missing sample, an error in a core, or NaN or Infinity in the output), so read the output and compare it with a run from before your change.
 
 ## Commands
 
@@ -28,7 +28,7 @@ The Mackie scripts measure the 1604-VLZ Pro. Set `MIXER=vlz` for the CR1604-VLZ,
 - **A change to a JS core:** the scripts above for that core, before and after. Then port it to the C++ twin and run the null test.
 - **A change to the C++ only:** the null test. Every line should read `residual peak -inf` and `identical 100.00%`, apart from the `rejoin right` and `rejoin switch` lines and the known differences in the [plugin README](../../plugin/README.md#null-test).
 - **A change meant only for speed:** the output must stay the same. Compare the [render hashes](#render-hashes) from before and after, not just the measurements.
-- **A page change:** open it in a browser and play a sample. Nothing automated covers the pages.
+- **A page or worklet change:** open the page with `pnpm dev`, and again from `pnpm build` and `pnpm preview`, and play a sample. The dev server doesn't bundle the worklet, so it can work there and fail in the build. Nothing automated covers how the pages behave.
 
 ## Render hashes
 

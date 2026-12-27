@@ -2,10 +2,11 @@
 // PRESET_TAPS is the source, the colour core and the C++ header are copies.
 //   node tools/taps.js            exits 1 and names the copy that differs
 //   node tools/taps.js --write    writes the C++ header from the Mackie core
-const fs = require('fs'), path = require('path');
-const { Oversampler } = require('../mackie-channel-core.js');
-const { ColourCircuit } = require('../colour-circuits-core.js');
-const headerPath = path.join(__dirname, '..', 'plugin', 'Source', 'OversamplerTaps.h');
+import fs from 'node:fs';
+import path from 'node:path';
+import { Oversampler } from '../mackie-channel-core.js';
+import { ColourCircuit } from '../colour-circuits-core.js';
+const headerPath = path.join(import.meta.dirname, '..', 'plugin', 'Source', 'OversamplerTaps.h');
 const factors = [2, 3, 4];
 
 function cHex(v) {

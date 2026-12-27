@@ -1,5 +1,5 @@
 // gain law, sine response and speed of the circuit model (MIXER=vlz measures the CR1604-VLZ)
-const { MackieChannel } = require('../mackie-channel-core.js');
+import { MackieChannel } from '../mackie-channel-core.js';
 const fs = 48000;
 function measure(opts, f, ampDbfs, secs = 0.4) {
   const m = new MackieChannel(fs, Object.assign({ autoLevel: false, mixer: process.env.MIXER }, opts)); const N = Math.round(fs * secs); const x = new Float32Array(N), amp = Math.pow(10, ampDbfs / 20);
