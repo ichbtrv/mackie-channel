@@ -34,7 +34,7 @@ flowchart LR
 
 ### C++ twins
 
-[`MackieChannelCore.cpp`](../../plugin/Source/MackieChannelCore.cpp) and [`ColourCircuitsCore.cpp`](../../plugin/Source/ColourCircuitsCore.cpp) repeat the JS in the same order of floating-point operations. [`JsMath.cpp`](../../plugin/Source/JsMath.cpp) computes `exp`, `log`, `log1p` and `pow` as Node's V8 does. They must not use JUCE.
+[`MackieChannelCore.cpp`](../../plugin/Source/MackieChannelCore.cpp) and [`ColourCircuitsCore.cpp`](../../plugin/Source/ColourCircuitsCore.cpp) repeat the JS in the same order of floating-point operations. [`JsMath.cpp`](../../plugin/Source/JsMath.cpp) computes `exp`, `log`, `log1p` and `pow` as Node's V8 does. [`TwoLaneSolver.cpp`](../../plugin/Source/TwoLaneSolver.cpp) is a second version of the solver, for the two Mackies of a stereo track at once. They must not use JUCE.
 
 ### Plugin
 
@@ -57,11 +57,12 @@ In the browser this runs in an AudioWorklet. There is no fallback: if the workle
 
 - **Circuits are solved, not shaped.** Clipping, asymmetry and recovery come from the parts. Lite is the one deliberate exception.
 - **The C++ port is meant to match the JS bit for bit.** That makes any difference a bug, not a matter of taste. It rules out tidying the arithmetic on one side only. Where it has been checked, and the one known difference, are in the [plugin README](../../plugin/README.md#null-test).
-- **Every circuit uses the same solver, in both languages.** A fix is made once in JS and once in C++, but it can change any circuit, so check them all. In JS the solver is its own file. In C++ it is part of the Mackie core. The reasons are in [ADR 0001](./adr/0001-web-toolchain.md#one-solver).
+- **Every circuit uses the same solver, in both languages.** A fix is made once in JS and once in C++, but it can change any circuit, so check them all. In JS the solver is its own file. In C++ it is part of the Mackie core, and `TwoLaneSolver.cpp` repeats it for stereo, so a fix goes there too. The reasons are in [ADR 0001](./adr/0001-web-toolchain.md#one-solver).
 - **Two plugins, one source.** The CR1604-VLZ and the Pro are separate plugins, so a session names the mixer it was made with. Only the identity and the mixer differ, set in [`plugin/CMakeLists.txt`](../../plugin/CMakeLists.txt). In the cores, `MIXERS` holds everything else that differs; stages B and C are shared.
 - **Every Quality setting has the same latency.** Switching never moves a track in a DAW.
 - **High steps down to Normal only when live.** An offline bounce always runs High.
 - **Stereo is two mono channels, with no mono switch.** Drive, Quality and Circuit are shared, and High steps down for both sides together, so the two sides never run different circuits.
+- **The plugin solves a stereo Mackie's two sides together, bit-exact.** The reasons are in [ADR 0002](./adr/0002-solve-stereo-together.md). The two circuits own all the state between blocks, so linking, crossfades and changes of Quality know nothing about it.
 - **Two circuits become one again only when live.** Waiting for their states to match bit for bit could take forever, so they go back once the outputs are within −132 dBFS. That limits the step at that moment, not how far the right side is from a circuit of its own later, which depends on where the solver stops. A bounce stays exact and pays for both. How it works is in the [plugin README](../../plugin/README.md#how-it-works).
 
 Before you tune the solver, read what was [tried and dropped](./05_quality.md#tried-and-dropped).

@@ -90,6 +90,8 @@ public:
     void takeState (const Circuit& o) { importState (o.vr.data(), o.physI.data(), o.v.data()); uPrev = o.uPrev; }
     // Become an exact copy of a circuit built from the same netlist code at the same time step: the next steps match bit for bit
     void copyStateFrom (const Circuit& o);
+    // The same as setT, for a circuit with the same part values as one that has just had it
+    void copyMatricesFrom (const Circuit& o);
     int outIndex (const std::string& name) const;
     void setTol (double t) { tol = t; if (fine) fine->setTol (t); } // Newton: converged when |dx|^2 < tol per port
 
@@ -98,6 +100,8 @@ public:
     long iters = 0, fails = 0, substeps = 0;
 
 private:
+    friend class TwoLaneCircuit;
+    static constexpr int maxNewton = 40; // iterations before a step is redone as sub-steps
     struct Port { int va, vb, ia, ib; };
     struct Dev { enum { Dd, Qd, CL, RVd, TRId } k; int p; Element* el; };
     struct Reac { int a, b; bool isC; double val; bool be; double g; };
@@ -108,14 +112,16 @@ private:
 
     template <typename Self> static auto live (Self& s)
     {
-        return std::tie (s.J, s.v, s.y, s.vr, s.physI, s.uPrev, s.factored, s.jac, s.perm, s.invPiv,
-                         s.T, s.reac, s.RVg, s.K, s.sP, s.sR, s.sO, s.fineDirty);
+        return std::tie (s.J, s.v, s.y, s.vr, s.physI, s.uPrev, s.factored, s.jac, s.perm, s.invPiv, s.fineDirty);
     }
+    // what setT makes from the parts and the time step
+    template <typename Self> static auto matrices (Self& s) { return std::tie (s.T, s.reac, s.RVg, s.K, s.sP, s.sR, s.sO); }
 
     void evalDevices();
     double residual (double* f);
     void factor();
     bool solve (const double* u, int maxIt);
+    void subSteps (const double* u, int depth);
     void finish (const double* u);
     void importState (const double* vr, const double* ir, const double* v);
     double gOf (const Reac& re, double T) const;
@@ -221,8 +227,11 @@ private:
         return std::tie (s.p, s.driveNow, s.driveMid, s.slewCount, s.slewTick, s.slewA, s.inGain, s.outGainBase, s.outGain,
                          s.vc, s.uA, s.uB, s.uC, s.changedA, s.changedB, s.changedC, s.pending);
     }
+    friend class StereoMackie;
     void derive();
     void build (bool fresh);
+    void applyPending();
+    bool glide (bool& gliding);
     void processLite (const float* input, float* output, int n);
 
     double fs; int os; bool lite; double tol; double T;

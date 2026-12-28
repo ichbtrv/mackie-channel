@@ -28,6 +28,7 @@ There are two, and each has its own plugin. They differ only in the preamp: the 
 ## How a circuit is solved
 
 - **Solver:** every circuit uses [`circuit-solver.ts`](../../circuit-solver.ts). It is nodal analysis reduced to the nonlinear ports (the K-method, or DK form). Newton iteration uses SPICE junction limiting, and splits the step into smaller ones when it doesn't converge.
+- **In C++ there are two copies:** `MackieChannelCore.cpp` for one circuit, and [`TwoLaneSolver.cpp`](../../plugin/Source/TwoLaneSolver.cpp) for the two Mackies of a stereo track. Change both.
 - **Capacitors:** the trapezoidal rule, or backward Euler for parts far above the audio band.
 - **Transistors:** the Ebers-Moll transport model with Early effect. **Diodes:** Shockley. **Triodes:** Koren's plate-current model, with a smooth diode for grid conduction.
 - **Op-amps:** a macromodel with gain-bandwidth, open-loop gain, output swing and output resistance.

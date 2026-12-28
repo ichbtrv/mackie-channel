@@ -42,7 +42,7 @@ Try both on your track. The original has less range: its gain starts about 4 dB 
 Start with Eco, the default. It suits bass and darker sounds. Bright sounds at high Drive can pick up audible aliasing, so try Normal or High for those. Lite uses the least CPU, but it only approximates the circuit and sounds different at high Drive.
 
 **Why does it use so much CPU?**
-It solves the whole circuit many times for every sample. Bright sounds at high Drive cost the most, and a stereo track costs up to twice as much as a mono one. During playback, the Mackie at High drops to Normal when it can't keep up, and returns by itself. An offline bounce always uses High.
+It solves the whole circuit many times for every sample. Bright sounds at high Drive cost the most, and a stereo track costs more than a mono one: up to about one and a half times as much on the Mackie, and twice on the other circuits. During playback, the Mackie at High drops to Normal when it can't keep up, and returns by itself. An offline bounce always uses High.
 
 **Does it work in stereo?**
 Yes. Left and right each go through their own mixer channel, with the same Drive, so your track keeps its width. There is nothing to switch on. When both sides are the same, Colourbox runs one channel for both, so a mono track costs no more on a stereo track than on a mono one.
